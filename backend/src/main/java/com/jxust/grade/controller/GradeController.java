@@ -1,5 +1,6 @@
 package com.jxust.grade.controller;
 
+import com.jxust.grade.common.Log;
 import com.jxust.grade.common.PageResult;
 import com.jxust.grade.common.Result;
 import com.jxust.grade.dto.ChangeRequest;
@@ -68,6 +69,7 @@ public class GradeController {
     }
 
     @PostMapping("/{id}/review")
+    @Log(module = "成绩管理", action = "审核成绩")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Grade> review(@AuthenticationPrincipal LoginUser user, @PathVariable Long id,
                                 @Valid @RequestBody ReviewRequest request) {
@@ -75,6 +77,7 @@ public class GradeController {
     }
 
     @PostMapping("/{id}/change")
+    @Log(module = "成绩管理", action = "修改已发布成绩")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Grade> change(@AuthenticationPrincipal LoginUser user, @PathVariable Long id,
                                 @Valid @RequestBody ChangeRequest request) {

@@ -1,5 +1,6 @@
 package com.jxust.grade.controller;
 
+import com.jxust.grade.common.Log;
 import com.jxust.grade.common.PageResult;
 import com.jxust.grade.common.Result;
 import com.jxust.grade.dto.AdminHandleRequest;
@@ -49,6 +50,7 @@ public class AppealController {
     }
 
     @PostMapping("/{id}/teacher-handle")
+    @Log(module = "成绩异议", action = "教师处理异议")
     @PreAuthorize("hasRole('TEACHER')")
     public Result<GradeAppeal> teacherHandle(@AuthenticationPrincipal LoginUser user,
                                              @PathVariable Long id,
@@ -57,6 +59,7 @@ public class AppealController {
     }
 
     @PostMapping("/{id}/admin-handle")
+    @Log(module = "成绩异议", action = "教务处理异议")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<GradeAppeal> adminHandle(@AuthenticationPrincipal LoginUser user,
                                            @PathVariable Long id,
