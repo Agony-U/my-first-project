@@ -17,6 +17,7 @@ import {
 import type { TeachingClassForm, TeachingClassView } from '@/api/teachingClass'
 import type { CrudApi, CrudColumn, FormField } from '@/types/crud'
 import type { ListParams, PageResult } from '@/types/api'
+import { formatWeeks } from '@/utils/format'
 
 // 课程/教师/学期下拉数据（后端 size 上限 100，全量拉取）
 const courses = ref<Course[]>([])
@@ -46,7 +47,7 @@ const columns: CrudColumn<TeachingClassView>[] = [
     prop: 'dayOfWeek',
     label: '上课时间',
     minWidth: 180,
-    formatter: (row) => `${formatClassTime(row.dayOfWeek, row.startSection, row.endSection)} ${row.weeks}周`,
+    formatter: (row) => `${formatClassTime(row.dayOfWeek, row.startSection, row.endSection)} ${formatWeeks(row.weeks)}`,
   },
   { prop: 'location', label: '地点', minWidth: 110 },
   { prop: 'capacity', label: '容量', width: 80 },

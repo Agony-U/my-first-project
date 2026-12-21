@@ -7,6 +7,7 @@ import type { AvailableClassView } from '@/api/teachingClass'
 import { enroll, my, withdraw } from '@/api/enrollment'
 import type { EnrollmentView } from '@/api/enrollment'
 import { COURSE_CATEGORY_LABELS } from '@/api/course'
+import { formatWeeks } from '@/utils/format'
 
 const classes = ref<AvailableClassView[]>([])
 const myEnrollments = ref<EnrollmentView[]>([])
@@ -117,7 +118,9 @@ async function doWithdraw(row: AvailableClassView) {
       <el-table-column label="上课时间" min-width="130">
         <template #default="{ row }">{{ timeLabel(row) }}</template>
       </el-table-column>
-      <el-table-column prop="weeks" label="周次" width="90" show-overflow-tooltip />
+      <el-table-column label="周次" width="90" show-overflow-tooltip>
+        <template #default="{ row }">{{ formatWeeks(row.weeks) }}</template>
+      </el-table-column>
       <el-table-column prop="location" label="地点" min-width="110" show-overflow-tooltip />
       <el-table-column label="已选/容量" width="95">
         <template #default="{ row }">{{ row.selectedCount }}/{{ row.capacity }}</template>

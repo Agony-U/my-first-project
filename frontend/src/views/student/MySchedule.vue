@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { schedule } from '@/api/enrollment'
 import type { ScheduleItem, ScheduleView } from '@/api/enrollment'
 import { DAY_OF_WEEK_LABELS } from '@/api/teachingClass'
+import { formatWeeks } from '@/utils/format'
 
 const data = ref<ScheduleView | null>(null)
 const loading = ref(false)
@@ -44,7 +45,7 @@ function cardStyle(item: ScheduleItem): Record<string, string> {
 }
 
 function cardTitle(item: ScheduleItem): string {
-  return `${item.courseName}｜${item.teacherName}｜${item.location}｜${item.weeks}周`
+  return `${item.courseName}｜${item.teacherName}｜${item.location}｜${formatWeeks(item.weeks)}`
 }
 </script>
 
@@ -89,7 +90,7 @@ function cardTitle(item: ScheduleItem): string {
           <div class="course-name">{{ item.courseName }}</div>
           <div class="course-meta">{{ item.teacherName }}</div>
           <div class="course-meta">{{ item.location }}</div>
-          <div class="course-meta">{{ item.weeks }}周</div>
+          <div class="course-meta">{{ formatWeeks(item.weeks) }}</div>
         </div>
       </div>
     </div>
