@@ -81,7 +81,7 @@ public class CourseService {
         if (form.credit() == null || form.credit().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BizException("学分必须大于0");
         }
-        if (!CATEGORIES.contains(form.category())) {
+        if (form.category() == null || !CATEGORIES.contains(form.category())) {
             throw new BizException("课程类别不合法");
         }
         Integer usual = form.usualWeight();

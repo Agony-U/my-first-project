@@ -56,12 +56,13 @@ public class SemesterService {
         Semester entity = getOrThrow(id);
         checkSelectionWindow(form);
         checkNameUnique(form.name(), id);
-        int isCurrent = form.isCurrent() == null ? 0 : form.isCurrent();
-        if (isCurrent == 1) {
-            clearCurrent(id);
-        }
         apply(entity, form);
-        entity.setIsCurrent(isCurrent);
+        if (form.isCurrent() != null) {
+            if (form.isCurrent() == 1) {
+                clearCurrent(id);
+            }
+            entity.setIsCurrent(form.isCurrent());
+        }
         try {
             semesterMapper.updateById(entity);
         } catch (DuplicateKeyException e) {
