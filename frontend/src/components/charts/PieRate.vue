@@ -25,7 +25,6 @@ function buildOption(): echarts.EChartsOption {
   }
 }
 
-watch(() => props.data, render, { deep: true })
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 
@@ -40,6 +39,8 @@ function render() {
 function onResize() {
   chart?.resize()
 }
+
+watch(() => props.data, render, { deep: true })
 
 onMounted(() => {
   if (!el.value) {

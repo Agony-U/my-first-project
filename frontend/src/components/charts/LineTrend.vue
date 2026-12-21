@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { SemesterTrend } from '@/api/stats'
 
-const props = defineProps<{ data: SemesterTrend[]; title?: string }>()
+const props = withDefaults(
+  defineProps<{ data: SemesterTrend[]; title?: string; valueName?: string }>(),
+  { valueName: '平均 GPA' },
+)
 
 function buildOption(): echarts.EChartsOption {
   return {
@@ -13,10 +16,10 @@ function buildOption(): echarts.EChartsOption {
       data: props.data.map((t) => t.semesterName ?? '学期' + t.semesterId),
       axisLabel: { width: 120, overflow: 'truncate' },
     },
-    yAxis: { type: 'value', name: '平均 GPA', min: 0 },
+    yAxis: { type: 'value', name: props.valueName, min: 0 },
     series: [
       {
-        name: '平均 GPA',
+        name: props.valueName,
         type: 'line',
         smooth: true,
         data: props.data.map((t) => t.gpa),
@@ -28,7 +31,6 @@ function buildOption(): echarts.EChartsOption {
   }
 }
 
-watch(() => props.data, render, { deep: true })
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 
@@ -43,6 +45,8 @@ function render() {
 function onResize() {
   chart?.resize()
 }
+
+watch(() => props.data, render, { deep: true })
 
 onMounted(() => {
   if (!el.value) {

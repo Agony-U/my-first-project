@@ -90,7 +90,7 @@ function go(path: string) {
 
     <el-card shadow="never" class="chart-card">
       <div class="chart-scroll">
-        <LineTrend v-if="trend.length" :data="trend" title="我的学期 GPA 趋势" />
+        <LineTrend v-if="trend.length" :data="trend" title="我的学期 GPA 趋势" value-name="GPA" />
         <el-empty v-else description="暂无跨学期已发布成绩" :image-size="80" />
       </div>
     </el-card>
