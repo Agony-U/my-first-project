@@ -16,6 +16,15 @@ import TeacherHome from '@/views/teacher/TeacherHome.vue'
 import StudentHome from '@/views/student/StudentHome.vue'
 import SelectionCenter from '@/views/student/SelectionCenter.vue'
 import MySchedule from '@/views/student/MySchedule.vue'
+// 成绩管理（Task9）
+import MyClasses from '@/views/teacher/MyClasses.vue'
+import GradeEntry from '@/views/teacher/GradeEntry.vue'
+import TeacherAppeals from '@/views/teacher/Appeals.vue'
+import GradeReview from '@/views/admin/GradeReview.vue'
+import AdminAppeals from '@/views/admin/Appeals.vue'
+import OperationLogs from '@/views/admin/OperationLogs.vue'
+import MyGrades from '@/views/student/MyGrades.vue'
+import StudentAppeals from '@/views/student/Appeals.vue'
 import Forbidden403 from '@/views/error/Forbidden403.vue'
 import NotFound404 from '@/views/error/NotFound404.vue'
 import { pinia } from '@/stores'
@@ -136,6 +145,56 @@ const routes: RouteRecordRaw[] = [
         name: 'StudentSchedule',
         component: MySchedule,
         meta: { roles: ['STUDENT'], title: '我的课表', icon: 'Grid' },
+      },
+      // 成绩业务（Task9）：教师录入/异议、教务审核/改分/异议/操作日志、学生成绩/异议
+      {
+        path: 'teacher/my-classes',
+        name: 'TeacherMyClasses',
+        component: MyClasses,
+        meta: { roles: ['TEACHER'], title: '我的教学班', icon: 'Reading' },
+      },
+      {
+        // 不带 icon：不进侧栏菜单，仅从「我的教学班」行按钮带 query 进入
+        path: 'teacher/grade-entry',
+        name: 'TeacherGradeEntry',
+        component: GradeEntry,
+        meta: { roles: ['TEACHER'], title: '成绩录入' },
+      },
+      {
+        path: 'teacher/appeals',
+        name: 'TeacherAppeals',
+        component: TeacherAppeals,
+        meta: { roles: ['TEACHER'], title: '成绩异议', icon: 'ChatDotSquare' },
+      },
+      {
+        path: 'admin/grade-review',
+        name: 'AdminGradeReview',
+        component: GradeReview,
+        meta: { roles: ['ADMIN'], title: '成绩审核', icon: 'Finished' },
+      },
+      {
+        path: 'admin/appeals',
+        name: 'AdminAppeals',
+        component: AdminAppeals,
+        meta: { roles: ['ADMIN'], title: '成绩异议', icon: 'ChatDotSquare' },
+      },
+      {
+        path: 'admin/operation-logs',
+        name: 'AdminOperationLogs',
+        component: OperationLogs,
+        meta: { roles: ['ADMIN'], title: '操作日志', icon: 'Document' },
+      },
+      {
+        path: 'student/my-grades',
+        name: 'StudentMyGrades',
+        component: MyGrades,
+        meta: { roles: ['STUDENT'], title: '我的成绩', icon: 'DataAnalysis' },
+      },
+      {
+        path: 'student/appeals',
+        name: 'StudentAppeals',
+        component: StudentAppeals,
+        meta: { roles: ['STUDENT'], title: '我的异议', icon: 'ChatDotSquare' },
       },
       { path: '403', name: 'Forbidden', component: Forbidden403, meta: { title: '无权限' } },
       { path: '404', name: 'NotFound', component: NotFound404, meta: { title: '页面不存在' } },

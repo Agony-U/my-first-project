@@ -93,6 +93,11 @@ export interface TeachingClassListParams extends ListParams {
   semesterId?: number
 }
 
+/** 教师我的教学班（桥接端点）：GET /teaching-classes/my → TeachingClassView[]（TEACHER，不分页）。 */
+export function my(): Promise<TeachingClassView[]> {
+  return http.get<TeachingClassView[], TeachingClassView[]>('/teaching-classes/my')
+}
+
 /** 分页列表（ADMIN）：GET /teaching-classes → PageResult<TeachingClassView>。 */
 export function list(params: TeachingClassListParams): Promise<PageResult<TeachingClassView>> {
   return http.get<PageResult<TeachingClassView>, PageResult<TeachingClassView>>('/teaching-classes', { params })
