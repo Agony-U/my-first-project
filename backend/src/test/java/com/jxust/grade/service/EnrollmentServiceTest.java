@@ -73,6 +73,8 @@ class EnrollmentServiceTest {
 
         when(semesterMapper.selectById(1L)).thenReturn(openSemester());
         when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        // Task12 并发硬化：select() 改走 FOR UPDATE 行锁读，单测桩同步委托到 selectById 保持行为一致
+        when(teachingClassMapper.selectByIdForUpdate(10L)).thenAnswer(inv -> teachingClassMapper.selectById(10L));
         when(courseMapper.selectById(1L)).thenReturn(course(1L, "PUBLIC_REQUIRED", 4L));
         when(enrollmentMapper.selectCount(any())).thenReturn(0L);
         when(enrollmentMapper.selectList(any())).thenReturn(List.of());

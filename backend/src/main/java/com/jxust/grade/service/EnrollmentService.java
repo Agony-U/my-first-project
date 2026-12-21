@@ -74,7 +74,8 @@ public class EnrollmentService {
 
     @Transactional
     public Enrollment select(Long studentId, Long teachingClassId) {
-        TeachingClass tc = teachingClassMapper.selectById(teachingClassId);
+        // 先 FOR UPDATE 锁教学班行：同班并发 select 在此串行化，容量预检不再竞态（Task12 并发硬化）
+        TeachingClass tc = teachingClassMapper.selectByIdForUpdate(teachingClassId);
         if (tc == null) {
             throw new BizException("教学班不存在");
         }
