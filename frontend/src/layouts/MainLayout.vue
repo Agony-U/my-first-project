@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { ArrowDown, Expand, Lock, School, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, Expand, Lock, SwitchButton } from '@element-plus/icons-vue'
 import { changePassword } from '@/api/auth'
+import SideMenu from '@/components/SideMenu.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Role } from '@/types/api'
 
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
 
 const roleLabel: Record<Role, string> = {
@@ -40,29 +40,6 @@ watch(
     drawerVisible.value = false
   },
 )
-
-// ---- 按角色生成菜单：路由表中带 icon+title 且角色匹配的子路由 ----
-interface MenuItem {
-  path: string
-  title: string
-  icon: string
-}
-
-const menuItems = computed<MenuItem[]>(() => {
-  const root = router.options.routes.find((item) => item.path === '/')
-  const children = root?.children ?? []
-  const role = auth.role
-  return children.flatMap((child) => {
-    const meta = child.meta
-    if (!meta?.icon || !meta.title) {
-      return []
-    }
-    if (meta.roles && (!role || !meta.roles.includes(role))) {
-      return []
-    }
-    return [{ path: '/' + child.path, title: meta.title, icon: meta.icon }]
-  })
-})
 
 const pageTitle = computed(() => route.meta.title ?? '大学成绩管理系统')
 
@@ -146,16 +123,7 @@ async function submitPassword() {
   <el-container class="layout">
     <!-- 桌面端（>=992px）：固定侧边栏 -->
     <el-aside v-if="isDesktop" width="220px" class="layout-aside">
-      <div class="brand">
-        <el-icon :size="22"><School /></el-icon>
-        <span>成绩管理系统</span>
-      </div>
-      <el-menu :default-active="route.path" router class="layout-menu">
-        <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.title }}</span>
-        </el-menu-item>
-      </el-menu>
+      <SideMenu />
     </el-aside>
 
     <el-container class="layout-body">
@@ -203,16 +171,7 @@ async function submitPassword() {
       :with-header="false"
       class="layout-drawer"
     >
-      <div class="brand">
-        <el-icon :size="22"><School /></el-icon>
-        <span>成绩管理系统</span>
-      </div>
-      <el-menu :default-active="route.path" router class="layout-menu">
-        <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.title }}</span>
-        </el-menu-item>
-      </el-menu>
+      <SideMenu />
     </el-drawer>
 
     <!-- 修改密码对话框 -->
@@ -273,24 +232,6 @@ async function submitPassword() {
   flex-direction: column;
   background: #fff;
   border-right: 1px solid var(--el-border-color-light);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 60px;
-  padding: 0 16px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-color-primary);
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  white-space: nowrap;
-}
-
-.layout-menu {
-  flex: 1;
-  border-right: none;
 }
 
 .layout-header {

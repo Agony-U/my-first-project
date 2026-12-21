@@ -13,6 +13,13 @@ export interface PageResult<T> {
   size: number
 }
 
+/** 列表查询参数：page 从 1 开始；size 后端上限 100（maxLimit）。 */
+export interface ListParams {
+  page: number
+  size: number
+  keyword?: string
+}
+
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'
 
 /** 与后端 dto.UserInfo 一致（不含密码）。 */

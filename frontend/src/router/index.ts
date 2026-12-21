@@ -3,6 +3,13 @@ import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import LoginView from '@/views/login/LoginView.vue'
 import AdminHome from '@/views/admin/AdminHome.vue'
+import Departments from '@/views/admin/Departments.vue'
+import Majors from '@/views/admin/Majors.vue'
+import Classes from '@/views/admin/Classes.vue'
+import Students from '@/views/admin/Students.vue'
+import Teachers from '@/views/admin/Teachers.vue'
+import Courses from '@/views/admin/Courses.vue'
+import Semesters from '@/views/admin/Semesters.vue'
 import TeacherHome from '@/views/teacher/TeacherHome.vue'
 import StudentHome from '@/views/student/StudentHome.vue'
 import Forbidden403 from '@/views/error/Forbidden403.vue'
@@ -44,6 +51,49 @@ const routes: RouteRecordRaw[] = [
         name: 'AdminHome',
         component: AdminHome,
         meta: { roles: ['ADMIN'], title: '首页', icon: 'HomeFilled' },
+      },
+      // 基础数据管理（Task5）：URL 位于 /admin/ 下，菜单按 meta.icon/title/roles 自动生成
+      {
+        path: 'admin/departments',
+        name: 'AdminDepartments',
+        component: Departments,
+        meta: { roles: ['ADMIN'], title: '学院管理', icon: 'OfficeBuilding' },
+      },
+      {
+        path: 'admin/majors',
+        name: 'AdminMajors',
+        component: Majors,
+        meta: { roles: ['ADMIN'], title: '专业管理', icon: 'Collection' },
+      },
+      {
+        path: 'admin/classes',
+        name: 'AdminClasses',
+        component: Classes,
+        meta: { roles: ['ADMIN'], title: '班级管理', icon: 'School' },
+      },
+      {
+        path: 'admin/students',
+        name: 'AdminStudents',
+        component: Students,
+        meta: { roles: ['ADMIN'], title: '学生管理', icon: 'User' },
+      },
+      {
+        path: 'admin/teachers',
+        name: 'AdminTeachers',
+        component: Teachers,
+        meta: { roles: ['ADMIN'], title: '教师管理', icon: 'Avatar' },
+      },
+      {
+        path: 'admin/courses',
+        name: 'AdminCourses',
+        component: Courses,
+        meta: { roles: ['ADMIN'], title: '课程管理', icon: 'Notebook' },
+      },
+      {
+        path: 'admin/semesters',
+        name: 'AdminSemesters',
+        component: Semesters,
+        meta: { roles: ['ADMIN'], title: '学期管理', icon: 'Calendar' },
       },
       {
         path: 'teacher',
