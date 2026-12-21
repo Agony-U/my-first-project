@@ -1,6 +1,8 @@
 package com.jxust.grade.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -16,26 +18,42 @@ public class Grade {
 
     private Long enrollmentId;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal usualScore;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal experimentScore;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal finalScore;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal totalScore;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal gradePoint;
 
     private String status;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String rejectReason;
 
     private BigDecimal makeupScore;
 
     private Integer isMakeupPassed;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime submittedAt;
 
+    // 允许被更新为 null（如驳回后清 submitted_at、权重0项归一清空分数）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private LocalDateTime publishedAt;
 
     public Long getId() { return id; }
