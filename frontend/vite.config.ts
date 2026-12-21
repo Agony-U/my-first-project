@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   server: {
+    host: '127.0.0.1',
     port: 5173,
     watch: {
       // Windows 下原子写（临时目录+rename）会产生瞬时 .tmpdir/.tmp，
