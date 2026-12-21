@@ -70,4 +70,10 @@ public class TeachingClassController {
     public Result<List<AvailableClassView>> available(@AuthenticationPrincipal LoginUser user) {
         return Result.ok(teachingClassService.available(currentStudentResolver.resolve(user)));
     }
+
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('TEACHER')")
+    public Result<List<TeachingClassView>> my(@AuthenticationPrincipal LoginUser user) {
+        return Result.ok(teachingClassService.myClasses(user.id()));
+    }
 }

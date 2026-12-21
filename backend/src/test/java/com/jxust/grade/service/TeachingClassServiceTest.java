@@ -384,4 +384,47 @@ class TeachingClassServiceTest {
         // 已选班自身不算冲突
         assertThat(views.get(0).conflict()).isFalse();
     }
+
+    // ---------- 教师本人教学班（Task9 桥接 GET /api/teaching-classes/my） ----------
+
+    @Test
+    void myClassesReturnsOwnClassesWithNames() {
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        teacher.setName("赵敏");
+        when(teacherMapper.selectOne(any())).thenReturn(teacher);
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of(teachingClass(10L, 1L, 1, 1, 2, 30)));
+        when(courseMapper.selectBatchIds(any())).thenReturn(List.of(course(1L, "PUBLIC_REQUIRED", 4L)));
+        when(teacherMapper.selectBatchIds(any())).thenReturn(List.of(teacher));
+        Semester semester = new Semester();
+        semester.setId(1L);
+        semester.setName("2026-2027-1");
+        when(semesterMapper.selectBatchIds(any())).thenReturn(List.of(semester));
+        when(enrollmentMapper.selectCount(any())).thenReturn(2L);
+
+        List<TeachingClassView> views = teachingClassService.myClasses(1L);
+        assertThat(views).hasSize(1);
+        assertThat(views.get(0).id()).isEqualTo(10L);
+        assertThat(views.get(0).teacherId()).isEqualTo(1L);
+        assertThat(views.get(0).courseName()).isEqualTo("课程1");
+        assertThat(views.get(0).semesterName()).isEqualTo("2026-2027-1");
+        assertThat(views.get(0).selectedCount()).isEqualTo(2L);
+    }
+
+    @Test
+    void myClassesWithoutTeacherProfileThrows403() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        assertThatThrownBy(() -> teachingClassService.myClasses(99L))
+                .isInstanceOf(BizException.class).hasMessage("当前账号未绑定教师档案");
+        verify(teachingClassMapper, never()).selectList(any());
+    }
+
+    @Test
+    void myClassesEmptyWhenNoClasses() {
+        Teacher teacher = new Teacher();
+        teacher.setId(1L);
+        when(teacherMapper.selectOne(any())).thenReturn(teacher);
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of());
+        assertThat(teachingClassService.myClasses(1L)).isEmpty();
+    }
 }

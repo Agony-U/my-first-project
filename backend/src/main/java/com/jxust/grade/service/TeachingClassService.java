@@ -73,6 +73,17 @@ public class TeachingClassService {
         return PageResult.of(toViews(result.getRecords()), result.getTotal(), page, size);
     }
 
+    /** 教师本人教学班列表（含课程/学期名与已选人数），供成绩录入入口。 */
+    public List<TeachingClassView> myClasses(Long teacherUserId) {
+        Teacher teacher = teacherMapper.selectOne(new QueryWrapper<Teacher>().eq("user_id", teacherUserId));
+        if (teacher == null) {
+            throw new BizException(403, "当前账号未绑定教师档案");
+        }
+        List<TeachingClass> classes = teachingClassMapper.selectList(
+                new QueryWrapper<TeachingClass>().eq("teacher_id", teacher.getId()).orderByDesc("id"));
+        return toViews(classes);
+    }
+
     public TeachingClass create(TeachingClassForm form) {
         validate(form);
         checkReferences(form);
