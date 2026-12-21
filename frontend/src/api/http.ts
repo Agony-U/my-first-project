@@ -37,7 +37,9 @@ function handleUnauthorized(message?: string) {
 http.interceptors.response.use(
   (response: AxiosResponse) => {
     const body: unknown = response.data
-    // 非 Result 响应（如文件流）原样返回
+    // 非 Result 响应（如文件流/blob）原样返回完整 AxiosResponse：
+    // 此类调用方须以 http.get<Blob, AxiosResponse<Blob>>(...) 声明并从 .data 取流，
+    // 不能依赖第二泛型直接拿到 Blob（拦截器对 Result 解包、对非 Result 不解包）。
     if (!isResult(body)) {
       return response
     }

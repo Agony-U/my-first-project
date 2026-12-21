@@ -21,9 +21,12 @@ function loadPersisted(): PersistedAuth {
         parsed.token &&
         parsed.user &&
         typeof parsed.user === 'object' &&
-        typeof parsed.user.role === 'string'
+        typeof parsed.user.role === 'string' &&
+        ['ADMIN', 'TEACHER', 'STUDENT'].includes(parsed.user.role) &&
+        typeof parsed.user.username === 'string' &&
+        typeof parsed.user.realName === 'string'
       ) {
-        return { token: parsed.token, user: parsed.user }
+        return { token: parsed.token, user: parsed.user as UserInfo }
       }
     }
   } catch {

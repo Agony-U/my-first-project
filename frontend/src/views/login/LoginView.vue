@@ -19,6 +19,9 @@ const rules: FormRules = {
 }
 
 async function onSubmit() {
+  if (loading.value) {
+    return
+  }
   const formEl = formRef.value
   if (!formEl) {
     return
