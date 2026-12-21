@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+tools/
+.idea/
+*.iml
+*.zip
+logs/
+*.log
+.DS_Store
