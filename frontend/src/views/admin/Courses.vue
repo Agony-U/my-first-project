@@ -46,6 +46,9 @@ function weightValidator(value: unknown, form: Record<string, any>): string | un
   if (Number.isNaN(num) || num < 0 || num > 100) {
     return '权重必须在 0-100 之间'
   }
+  if (!Number.isInteger(num)) {
+    return '权重须为整数'
+  }
   const sum = Number(form.usualWeight ?? 0) + Number(form.experimentWeight ?? 0) + Number(form.finalWeight ?? 0)
   if (sum !== 100) {
     return `平时+实验+期末权重之和须为 100，当前为 ${sum}`
@@ -79,6 +82,7 @@ const formFields: FormField[] = [
     required: true,
     min: 0,
     max: 100,
+    precision: 0,
     defaultValue: 20,
     validator: weightValidator,
     relatedProps: ['experimentWeight', 'finalWeight'],
@@ -90,6 +94,7 @@ const formFields: FormField[] = [
     required: true,
     min: 0,
     max: 100,
+    precision: 0,
     defaultValue: 20,
     validator: weightValidator,
     relatedProps: ['usualWeight', 'finalWeight'],
@@ -101,6 +106,7 @@ const formFields: FormField[] = [
     required: true,
     min: 0,
     max: 100,
+    precision: 0,
     defaultValue: 60,
     validator: weightValidator,
     relatedProps: ['usualWeight', 'experimentWeight'],

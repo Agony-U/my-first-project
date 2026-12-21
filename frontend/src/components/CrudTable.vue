@@ -24,8 +24,11 @@ const page = ref(1)
 const size = ref(10)
 const total = ref(0)
 const keyword = ref('')
+// 请求序号：丢弃乱序返回的旧响应，避免快速搜索/翻页时旧数据覆盖新数据
+let reqSeq = 0
 
 async function load() {
+  const seq = ++reqSeq
   loading.value = true
   try {
     const data = await props.api.list({
@@ -33,12 +36,17 @@ async function load() {
       size: size.value,
       keyword: keyword.value.trim() || undefined,
     })
+    if (seq !== reqSeq) {
+      return
+    }
     rows.value = data.records
     total.value = data.total
   } catch {
     // 错误提示已由 http 拦截器统一弹出
   } finally {
-    loading.value = false
+    if (seq === reqSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -182,6 +190,12 @@ async function submit() {
   submitting.value = true
   try {
     const dto = { ...formModel.value } as F
+    // 可选日期/时间字段空串归一为 null，避免把 '' 提交给后端 LocalDateTime
+    for (const f of props.formFields) {
+      if ((f.type === 'date' || f.type === 'datetime') && (dto as Record<string, any>)[f.prop] === '') {
+        (dto as Record<string, any>)[f.prop] = null
+      }
+    }
     if (mode.value === 'create') {
       await props.api.create(dto)
       ElMessage.success('新增成功')
