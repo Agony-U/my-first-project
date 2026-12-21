@@ -20,11 +20,11 @@ const actingId = ref<number | null>(null)
 async function loadAll() {
   loading.value = true
   try {
-    const [availableList, mine] = await Promise.all([available(), my()])
-    classes.value = availableList
-    myEnrollments.value = mine
-  } catch {
-    // 错误提示已由 http 拦截器统一弹出
+    // final-fix F6：可选列表与我的选课独立加载，任一端点失败不清空另一端数据
+    const [availableRes, mineRes] = await Promise.allSettled([available(), my()])
+    if (availableRes.status === 'fulfilled') classes.value = availableRes.value
+    if (mineRes.status === 'fulfilled') myEnrollments.value = mineRes.value
+    // 任一失败拦截器已提示（错误提示已由 http 拦截器统一弹出）
   } finally {
     loading.value = false
   }

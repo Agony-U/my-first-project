@@ -44,6 +44,8 @@ public class Grade {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String rejectReason;
 
+    // 允许被更新为 null（final-fix F8：改分提至及格时清空陈旧补考成绩）
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private BigDecimal makeupScore;
 
     private Integer isMakeupPassed;

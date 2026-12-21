@@ -343,6 +343,45 @@ class GradeServiceTest {
         verify(gradeChangeLogMapper, never()).insert(any(GradeChangeLog.class));
     }
 
+    // ---------- final-fix F8：改分提至及格后清空陈旧补考字段 ----------
+
+    @Test
+    void changePublishedToPassClearsFailedMakeup() {
+        published("50");
+        grade.setMakeupScore(bd("55"));
+        grade.setIsMakeupPassed(0);
+        Grade result = service.changePublished(ADMIN_ID, 100L, new ScoreInput(bd("85"), bd("80"), bd("80")), "核分更正");
+        assertThat(result.getTotalScore()).isEqualByComparingTo("81.0");
+        assertThat(result.getMakeupScore()).isNull();
+        assertThat(result.getIsMakeupPassed()).isEqualTo(0);
+        assertThat(GradeCalc.effectiveTotal(result)).isEqualByComparingTo("81.0");
+        verify(gradeMapper).updateById(grade);
+    }
+
+    @Test
+    void changePublishedToExactly60ClearsPassedMakeup() {
+        published("50");
+        grade.setMakeupScore(bd("70"));
+        grade.setIsMakeupPassed(1);
+        Grade result = service.changePublished(ADMIN_ID, 100L, new ScoreInput(bd("60"), bd("60"), bd("60")), "核分更正");
+        assertThat(result.getTotalScore()).isEqualByComparingTo("60.0");
+        assertThat(result.getMakeupScore()).isNull();
+        assertThat(result.getIsMakeupPassed()).isEqualTo(0);
+        assertThat(GradeCalc.effectiveTotal(result)).isEqualByComparingTo("60.0");
+    }
+
+    @Test
+    void changePublishedStillFailingKeepsMakeup() {
+        published("50");
+        grade.setMakeupScore(bd("55"));
+        grade.setIsMakeupPassed(0);
+        Grade result = service.changePublished(ADMIN_ID, 100L, new ScoreInput(bd("55"), bd("50"), bd("50")), "核分更正");
+        assertThat(result.getTotalScore()).isEqualByComparingTo("51.0");
+        assertThat(result.getMakeupScore()).isEqualByComparingTo("55");
+        assertThat(result.getIsMakeupPassed()).isEqualTo(0);
+        assertThat(GradeCalc.effectiveTotal(result)).isEqualByComparingTo("51.0");
+    }
+
     // ---------- enterMakeup ----------
 
     @Test
@@ -515,6 +554,17 @@ class GradeServiceTest {
         assertThat(wrapper.getSqlSegment()).contains("status");
         assertThat(wrapper.getParamNameValuePairs().containsValue("PUBLISHED")).isTrue();
         assertThat(wrapper.getParamNameValuePairs().containsValue("DRAFT")).isFalse();
+    }
+
+    // ---------- final-fix F9：未绑定学生档案返回 400（与 CurrentStudentResolver 一致） ----------
+
+    @Test
+    void pageForUserStudentUnboundThrows400() {
+        when(studentMapper.selectOne(any())).thenReturn(null);
+        LoginUser user = new LoginUser(3L, "2023010101", "STUDENT");
+        BizException ex = catchThrowableOfType(() -> service.pageForUser(user, null, null, 1, 10), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("当前账号未绑定学生档案");
     }
 
     @Test

@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.Locale;
+
 /** 全局异常处理：业务异常按 code 映射 HTTP 状态，其余兜底 500，全部输出 Result JSON。 */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -59,7 +61,31 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Result<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
         log.warn("数据完整性冲突", e);
-        return ResponseEntity.badRequest().body(Result.fail(400, "存在关联数据，无法删除"));
+        return ResponseEntity.badRequest().body(Result.fail(400, integrityMessage(e)));
+    }
+
+    /** final-fix F3：按根因区分长度超限/外键关联/其余，避免一律「存在关联数据，无法删除」误导用户。 */
+    private static String integrityMessage(DataIntegrityViolationException e) {
+        StringBuilder text = new StringBuilder();
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if ("MysqlDataTruncation".equals(t.getClass().getSimpleName())) {
+                return "输入内容超出长度限制，请缩短后重试";
+            }
+            if (t.getMessage() != null) {
+                text.append(t.getMessage()).append('\n');
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        String lower = text.toString().toLowerCase(Locale.ROOT);
+        if (lower.contains("data too long") || lower.contains("data truncation")) {
+            return "输入内容超出长度限制，请缩短后重试";
+        }
+        if (lower.contains("foreign key constraint") || lower.contains("cannot delete or update a parent row")) {
+            return "存在关联数据，无法删除";
+        }
+        return "数据校验失败，请检查输入或关联数据";
     }
 
     @ExceptionHandler(Exception.class)

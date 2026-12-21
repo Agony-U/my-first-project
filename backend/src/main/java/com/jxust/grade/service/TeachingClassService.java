@@ -96,6 +96,14 @@ public class TeachingClassService {
 
     public TeachingClass update(Long id, TeachingClassForm form) {
         TeachingClass entity = getOrThrow(id);
+        // final-fix F1：已有选课记录时冻结身份字段，防止换课程/学期/教师破坏选课与成绩链路
+        long enrolled = enrollmentMapper.selectCount(
+                new QueryWrapper<Enrollment>().eq("teaching_class_id", id));
+        if (enrolled > 0 && (!Objects.equals(form.courseId(), entity.getCourseId())
+                || !Objects.equals(form.semesterId(), entity.getSemesterId())
+                || !Objects.equals(form.teacherId(), entity.getTeacherId()))) {
+            throw new BizException(400, "该教学班已有选课记录，不能修改课程、学期或任课教师");
+        }
         validate(form);
         checkReferences(form);
         checkTeacherConflict(form, id);

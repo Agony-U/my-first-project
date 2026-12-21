@@ -193,6 +193,19 @@ class ExportServiceTest {
     }
 
     @Test
+    void classGrades_raisedToPassWithClearedMakeupShowsDash() throws Exception {
+        // final-fix F8：管理员把不及格成绩改到及格并清空补考字段后，导出不再出现补考标注
+        Grade raised = grade(2L, 2L, "PUBLISHED", "85", "80", "80", "81", null, 0);
+        Grade normal = grade(1L, 1L, "PUBLISHED", "80", "80", "80", "80", null, null);
+        when(gradeMapper.selectList(any())).thenReturn(List.of(normal, raised));
+        Sheet s = sheet(exportService.classGrades(admin, 1L).content());
+        Row s02 = findRow(s, 0, "S02");
+        assertThat(s02).isNotNull();
+        assertThat(text(s02, 8)).isEqualTo("—");
+        assertThat(s02.getCell(5).getNumericCellValue()).isEqualTo(81.0);
+    }
+
+    @Test
     void classGrades_weightZeroColumnShowsDash() throws Exception {
         Sheet s = sheet(exportService.classGrades(admin, 2L).content());
         Row r = findRow(s, 0, "S01");

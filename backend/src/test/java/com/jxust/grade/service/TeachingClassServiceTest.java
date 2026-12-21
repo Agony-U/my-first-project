@@ -33,6 +33,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -237,6 +238,63 @@ class TeachingClassServiceTest {
         when(teachingClassMapper.selectById(99L)).thenReturn(null);
         assertThatThrownBy(() -> teachingClassService.update(99L, form(30, 1, 1, 2)))
                 .isInstanceOf(BizException.class).hasMessage("教学班不存在");
+    }
+
+    // ---------- final-fix F1：已有选课记录时冻结身份字段（课程/学期/任课教师） ----------
+
+    @Test
+    void updateWithEnrollmentsChangingCourseThrows() {
+        when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        when(enrollmentMapper.selectCount(any())).thenReturn(1L);
+        TeachingClassForm f = new TeachingClassForm(2L, 1L, 1L, 30, 1, 1, 2, "1-16周", "A101", "选课中");
+        BizException ex = catchThrowableOfType(() -> teachingClassService.update(10L, f), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("该教学班已有选课记录，不能修改课程、学期或任课教师");
+        verify(teachingClassMapper, never()).updateById(any(TeachingClass.class));
+    }
+
+    @Test
+    void updateWithEnrollmentsChangingSemesterThrows() {
+        when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        when(enrollmentMapper.selectCount(any())).thenReturn(1L);
+        TeachingClassForm f = new TeachingClassForm(1L, 1L, 2L, 30, 1, 1, 2, "1-16周", "A101", "选课中");
+        BizException ex = catchThrowableOfType(() -> teachingClassService.update(10L, f), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("该教学班已有选课记录，不能修改课程、学期或任课教师");
+        verify(teachingClassMapper, never()).updateById(any(TeachingClass.class));
+    }
+
+    @Test
+    void updateWithEnrollmentsChangingTeacherThrows() {
+        when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        when(enrollmentMapper.selectCount(any())).thenReturn(1L);
+        TeachingClassForm f = new TeachingClassForm(1L, 2L, 1L, 30, 1, 1, 2, "1-16周", "A101", "选课中");
+        BizException ex = catchThrowableOfType(() -> teachingClassService.update(10L, f), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("该教学班已有选课记录，不能修改课程、学期或任课教师");
+        verify(teachingClassMapper, never()).updateById(any(TeachingClass.class));
+    }
+
+    @Test
+    void updateWithEnrollmentsChangingCapacityAndLocationSucceeds() {
+        when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        when(enrollmentMapper.selectCount(any())).thenReturn(1L);
+        TeachingClassForm f = new TeachingClassForm(1L, 1L, 1L, 50, 1, 1, 2, "1-16周", "B202", "选课中");
+        TeachingClass updated = teachingClassService.update(10L, f);
+        assertThat(updated.getCapacity()).isEqualTo(50);
+        assertThat(updated.getLocation()).isEqualTo("B202");
+        verify(teachingClassMapper).updateById(any(TeachingClass.class));
+    }
+
+    @Test
+    void updateWithoutEnrollmentsChangingCourseSucceeds() {
+        when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
+        when(enrollmentMapper.selectCount(any())).thenReturn(0L);
+        when(courseMapper.selectById(2L)).thenReturn(course(2L, "PUBLIC_REQUIRED", 4L));
+        TeachingClassForm f = new TeachingClassForm(2L, 1L, 1L, 30, 1, 1, 2, "1-16周", "A101", "选课中");
+        TeachingClass updated = teachingClassService.update(10L, f);
+        assertThat(updated.getCourseId()).isEqualTo(2L);
+        verify(teachingClassMapper).updateById(any(TeachingClass.class));
     }
 
     // ---------- 删除保护 ----------

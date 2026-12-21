@@ -164,6 +164,11 @@ public class GradeService {
         grade.setFinalScore(normalized.finalScore());
         grade.setTotalScore(newTotal);
         grade.setGradePoint(newPoint);
+        // final-fix F8：新总评达到及格后清空陈旧补考字段，避免导出/GPA 仍按补考口径展示
+        if (newTotal != null && newTotal.compareTo(SIXTY) >= 0) {
+            grade.setMakeupScore(null);
+            grade.setIsMakeupPassed(0);
+        }
         gradeMapper.updateById(grade);
         return grade;
     }
@@ -225,7 +230,8 @@ public class GradeService {
         } else {
             Student student = studentMapper.selectOne(new QueryWrapper<Student>().eq("user_id", user.id()));
             if (student == null) {
-                throw new BizException(403, "当前账号未绑定学生档案");
+                // final-fix F9：与 CurrentStudentResolver 同条件同码（400 业务错误，而非 403 越权）
+                throw new BizException("当前账号未绑定学生档案");
             }
             enrollmentIds = enrollmentMapper.selectList(
                     new QueryWrapper<Enrollment>().eq("student_id", student.getId()))

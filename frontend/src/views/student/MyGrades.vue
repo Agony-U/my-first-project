@@ -21,14 +21,16 @@ async function load() {
   const seq = ++reqSeq
   loading.value = true
   try {
-    const [data, appeals] = await Promise.all([myGradesApi(), appealPage({ page: 1, size: 100 })])
+    // final-fix F6：核心成绩与参考数据（异议记录）独立加载，参考端点失败不清空成绩表
+    const [gradeRes, appealRes] = await Promise.allSettled([myGradesApi(), appealPage({ page: 1, size: 100 })])
     if (seq !== reqSeq) return
-    view.value = data
-    const map = new Map<number, AppealView>()
-    for (const a of appeals.records) map.set(a.gradeId, a)
-    appealByGrade.value = map
-  } catch {
-    // 拦截器已提示
+    if (gradeRes.status === 'fulfilled') view.value = gradeRes.value
+    if (appealRes.status === 'fulfilled') {
+      const map = new Map<number, AppealView>()
+      for (const a of appealRes.value.records) map.set(a.gradeId, a)
+      appealByGrade.value = map
+    }
+    // 任一失败拦截器已提示；异议记录未取到时按成绩状态安全降级
   } finally {
     if (seq === reqSeq) loading.value = false
   }
