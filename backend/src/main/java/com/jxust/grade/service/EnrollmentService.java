@@ -223,7 +223,7 @@ public class EnrollmentService {
             Teacher teacher = teacherMapper.selectOne(
                     new QueryWrapper<Teacher>().eq("user_id", user.id()));
             if (teacher == null) {
-                throw new BizException(403, "当前账号未绑定教师档案");
+                throw new BizException("当前账号未绑定教师档案");
             }
             List<Long> ownIds = teachingClassMapper.selectList(new QueryWrapper<TeachingClass>()
                             .eq("teacher_id", teacher.getId())).stream()

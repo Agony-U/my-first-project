@@ -470,10 +470,12 @@ class TeachingClassServiceTest {
     }
 
     @Test
-    void myClassesWithoutTeacherProfileThrows403() {
+    void myClassesWithoutTeacherProfileThrows400() {
         when(teacherMapper.selectOne(any())).thenReturn(null);
-        assertThatThrownBy(() -> teachingClassService.myClasses(99L))
-                .isInstanceOf(BizException.class).hasMessage("当前账号未绑定教师档案");
+        // lead 裁定：未绑定档案统一 400（原 403；业务前置条件而非授权失败）
+        BizException ex = catchThrowableOfType(() -> teachingClassService.myClasses(99L), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("当前账号未绑定教师档案");
         verify(teachingClassMapper, never()).selectList(any());
     }
 

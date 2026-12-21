@@ -192,7 +192,7 @@ public class AppealService {
         } else if (!"ADMIN".equals(user.role())) {
             Student student = studentMapper.selectOne(new QueryWrapper<Student>().eq("user_id", user.id()));
             if (student == null) {
-                throw new BizException(403, "当前账号未绑定学生档案");
+                throw new BizException("当前账号未绑定学生档案");
             }
             wrapper.eq("student_id", student.getId());
         }
@@ -258,7 +258,7 @@ public class AppealService {
     private Teacher requireTeacher(Long teacherUserId) {
         Teacher teacher = teacherMapper.selectOne(new QueryWrapper<Teacher>().eq("user_id", teacherUserId));
         if (teacher == null) {
-            throw new BizException(403, "当前账号未绑定教师档案");
+            throw new BizException("当前账号未绑定教师档案");
         }
         return teacher;
     }

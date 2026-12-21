@@ -542,6 +542,17 @@ class EnrollmentServiceTest {
     }
 
     @Test
+    void teacherPageUnboundProfileThrows400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        // lead 裁定：未绑定档案统一 400（业务前置条件而非授权失败）
+        assertThatThrownBy(() -> enrollmentService.pageForUser(1, 10, null, null, new LoginUser(13L, "T002", "TEACHER")))
+                .isInstanceOfSatisfying(BizException.class, ex -> {
+                    assertThat(ex.getCode()).isEqualTo(400);
+                    assertThat(ex).hasMessage("当前账号未绑定教师档案");
+                });
+    }
+
+    @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void teacherPageWithoutFilterRestrictsToOwnClasses() {
         Teacher teacher = new Teacher();

@@ -178,6 +178,16 @@ class StatsServiceTest {
     }
 
     @Test
+    void courseStatsTeacherUnboundThrows400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        // lead 裁定：未绑定档案统一 400（业务前置条件而非授权失败）
+        BizException ex = catchThrowableOfType(() -> service.courseStats(teacher(), 1L), BizException.class);
+        assertThat(ex).isNotNull();
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("当前账号未绑定教师档案");
+    }
+
+    @Test
     void byClassRankingAndDistribution() {
         ClassStats s = service.byClass(1L);
         assertThat(s).isNotNull();

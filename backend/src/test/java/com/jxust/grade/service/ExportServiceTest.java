@@ -222,6 +222,16 @@ class ExportServiceTest {
     }
 
     @Test
+    void classGrades_teacherUnbound_throws400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        // lead 裁定：未绑定档案统一 400（业务前置条件而非授权失败）
+        assertThatThrownBy(() -> exportService.classGrades(teacher1, 1L))
+                .isInstanceOf(BizException.class)
+                .hasMessage("当前账号未绑定教师档案")
+                .satisfies(e -> assertThat(((BizException) e).getCode()).isEqualTo(400));
+    }
+
+    @Test
     void classGrades_teacherOwn_ok() throws Exception {
         ExportFile f = exportService.classGrades(teacher1, 1L);
         assertThat(f.content()).isNotEmpty();

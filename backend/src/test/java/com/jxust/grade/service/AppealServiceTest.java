@@ -179,7 +179,37 @@ class AppealServiceTest {
     @Test
     void createRejectsMissingStudentProfile() {
         when(studentMapper.selectOne(any())).thenReturn(null);
-        assertEquals("当前账号未绑定学生档案", biz(() -> service.create(3L, 100L, "理由")).getMessage());
+        BizException e = biz(() -> service.create(3L, 100L, "理由"));
+        assertEquals(400, e.getCode());
+        assertEquals("当前账号未绑定学生档案", e.getMessage());
+    }
+
+    // ---------- lead 裁定：未绑定档案统一 400（已认证+角色正确仅缺档案=业务前置条件，非授权失败） ----------
+
+    @Test
+    void pageForUserStudentUnboundThrows400() {
+        when(studentMapper.selectOne(any())).thenReturn(null);
+        LoginUser user = new LoginUser(3L, "2023010101", "STUDENT");
+        BizException e = biz(() -> service.pageForUser(user, null, 1, 10));
+        assertEquals(400, e.getCode());
+        assertEquals("当前账号未绑定学生档案", e.getMessage());
+    }
+
+    @Test
+    void pageForUserTeacherUnboundThrows400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        LoginUser user = new LoginUser(13L, "T002", "TEACHER");
+        BizException e = biz(() -> service.pageForUser(user, null, 1, 10));
+        assertEquals(400, e.getCode());
+        assertEquals("当前账号未绑定教师档案", e.getMessage());
+    }
+
+    @Test
+    void teacherHandleUnboundTeacherThrows400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        BizException e = biz(() -> service.teacherHandle(13L, 200L, true, "核分无误"));
+        assertEquals(400, e.getCode());
+        assertEquals("当前账号未绑定教师档案", e.getMessage());
     }
 
     @Test

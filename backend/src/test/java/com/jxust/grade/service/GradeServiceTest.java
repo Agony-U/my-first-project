@@ -162,7 +162,8 @@ class GradeServiceTest {
     void saveDraftRejectsMissingTeacherProfile() {
         when(teacherMapper.selectOne(any())).thenReturn(null);
         BizException ex = catchThrowableOfType(() -> service.saveDraft(TEACHER_USER_ID, 100L, new ScoreInput(bd("85"), bd("90"), bd("88"))), BizException.class);
-        assertThat(ex.getCode()).isEqualTo(403);
+        // lead 裁定：未绑定档案统一 400（原断言 403；业务前置条件而非授权失败，非掩盖回归）
+        assertThat(ex.getCode()).isEqualTo(400);
     }
 
     @Test
@@ -565,6 +566,15 @@ class GradeServiceTest {
         BizException ex = catchThrowableOfType(() -> service.pageForUser(user, null, null, 1, 10), BizException.class);
         assertThat(ex.getCode()).isEqualTo(400);
         assertThat(ex).hasMessage("当前账号未绑定学生档案");
+    }
+
+    @Test
+    void pageForUserTeacherUnboundThrows400() {
+        when(teacherMapper.selectOne(any())).thenReturn(null);
+        LoginUser user = new LoginUser(13L, "T002", "TEACHER");
+        BizException ex = catchThrowableOfType(() -> service.pageForUser(user, null, null, 1, 10), BizException.class);
+        assertThat(ex.getCode()).isEqualTo(400);
+        assertThat(ex).hasMessage("当前账号未绑定教师档案");
     }
 
     @Test

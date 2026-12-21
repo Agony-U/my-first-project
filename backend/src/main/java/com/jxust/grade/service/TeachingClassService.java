@@ -77,7 +77,7 @@ public class TeachingClassService {
     public List<TeachingClassView> myClasses(Long teacherUserId) {
         Teacher teacher = teacherMapper.selectOne(new QueryWrapper<Teacher>().eq("user_id", teacherUserId));
         if (teacher == null) {
-            throw new BizException(403, "当前账号未绑定教师档案");
+            throw new BizException("当前账号未绑定教师档案");
         }
         List<TeachingClass> classes = teachingClassMapper.selectList(
                 new QueryWrapper<TeachingClass>().eq("teacher_id", teacher.getId()).orderByDesc("id"));

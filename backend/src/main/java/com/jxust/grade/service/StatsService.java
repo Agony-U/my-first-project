@@ -313,7 +313,7 @@ public class StatsService {
         if ("TEACHER".equals(user.role())) {
             Teacher t = teacherMapper.selectOne(new QueryWrapper<Teacher>().eq("user_id", user.id()));
             if (t == null) {
-                throw new BizException(403, "当前账号未绑定教师档案");
+                throw new BizException("当前账号未绑定教师档案");
             }
             if (!t.getId().equals(tc.getTeacherId())) {
                 throw new BizException(403, "无权查看他人教学班统计");
