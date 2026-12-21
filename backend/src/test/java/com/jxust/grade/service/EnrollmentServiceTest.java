@@ -631,20 +631,16 @@ class EnrollmentServiceTest {
 
     @Test
     void selectRevivalDuplicateInsertIsIdempotent() {
-        // 修复轮 Minor#3：并发复活两线程均 insert → uk_grade_enrollment 冲突，捕获后重查保证幂等
+        // 修复轮2 Minor#3：RR 下同事务重查恒 null，唯一键冲突本身即证明成绩已存在 → catch 后直接返回（不重查）
         Enrollment withdrawn = enrollment(100L, 4L, 10L, "WITHDRAWN");
         when(enrollmentMapper.selectOne(any())).thenReturn(withdrawn);
-        Grade existing = new Grade();
-        existing.setId(500L);
-        existing.setEnrollmentId(100L);
-        existing.setStatus("DRAFT");
-        when(gradeMapper.selectOne(any())).thenReturn(null, existing);
+        when(gradeMapper.selectOne(any())).thenReturn(null); // 仅一次初查；RR 快照下重查也必然 null
         when(gradeMapper.insert(any(Grade.class)))
                 .thenThrow(new DuplicateKeyException("Duplicate entry for key 'uk_grade_enrollment'"));
         Enrollment result = enrollmentService.select(4L, 10L);
         assertThat(result.getStatus()).isEqualTo("SELECTED");
         verify(gradeMapper, times(1)).insert(any(Grade.class));
-        verify(gradeMapper, times(2)).selectOne(any());
+        verify(gradeMapper, times(1)).selectOne(any()); // 不再重查
     }
 
     @Test

@@ -261,11 +261,10 @@ public class EnrollmentService {
         try {
             gradeMapper.insert(grade);
         } catch (DuplicateKeyException e) {
-            // 修复轮 Minor#3：并发复活另一线程已建成绩（uk_grade_enrollment 兜底），重查确认存在保持幂等
-            Grade concurrent = gradeMapper.selectOne(new QueryWrapper<Grade>().eq("enrollment_id", enrollmentId));
-            if (concurrent == null) {
-                throw e; // 冲突却重查无果：不吞异常，原样抛出
-            }
+            // 修复轮2 Minor#3：grade 唯一键仅 PK id（insert 时 auto-null 不冲突）+ uk_grade_enrollment，
+            // 本 insert 抛唯一键冲突即证明该 enrollment_id 已有 grade（并发复活另一线程已建），直接返回保持幂等。
+            // 不重查：MySQL 默认 REPEATABLE READ 下同事务共享 read view，重查必然仍 null。
+            return;
         }
     }
 

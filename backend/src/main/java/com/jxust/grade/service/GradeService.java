@@ -355,12 +355,7 @@ public class GradeService {
         gradeChangeLogMapper.insert(log);
     }
 
-    /** 批量装配视图：成绩→选课→学生/教学班→课程，避免逐行 N+1。 */
-    private List<GradeView> toViews(List<Grade> grades) {
-        return toViews(grades, false);
-    }
-
-    /** 批量装配视图；studentView=true 时剔除内部驳回理由（修复轮 Important#1，教师/管理员视图不受影响）。 */
+    /** 批量装配视图：成绩→选课→学生/教学班→课程，避免逐行 N+1；studentView=true 时剔除内部驳回理由（修复轮 Important#1）。 */
     private List<GradeView> toViews(List<Grade> grades, boolean studentView) {
         if (grades.isEmpty()) {
             return List.of();
