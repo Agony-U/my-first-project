@@ -1,6 +1,7 @@
 package com.jxust.grade.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,7 +44,11 @@ public class JwtUtil {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        Long id = ((Number) claims.get("id")).longValue();
+        Object idClaim = claims.get("id");
+        if (!(idClaim instanceof Number)) {
+            throw new JwtException("令牌缺少有效 id 声明");
+        }
+        Long id = ((Number) idClaim).longValue();
         return new LoginUser(id, claims.getSubject(), claims.get("role", String.class));
     }
 }
