@@ -22,4 +22,11 @@ public interface EnrollmentMapper extends BaseMapper<Enrollment> {
     /** 退选校验用：该选课记录对应成绩的状态；无成绩返回 null。grade.enrollment_id 唯一。 */
     @Select("SELECT status FROM grade WHERE enrollment_id = #{enrollmentId}")
     String findGradeStatus(@Param("enrollmentId") Long enrollmentId);
+
+    /** Task10 概览：当前学期(is_current=1) SELECTED 选课数。join enrollment→teaching_class→semester。 */
+    @Select("SELECT COUNT(*) FROM enrollment e "
+            + "JOIN teaching_class tc ON e.teaching_class_id = tc.id "
+            + "JOIN semester s ON tc.semester_id = s.id "
+            + "WHERE s.is_current = 1 AND e.status = 'SELECTED'")
+    long countCurrentSemesterSelected();
 }

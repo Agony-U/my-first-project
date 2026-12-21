@@ -165,7 +165,7 @@ class GradeFlowIntegrationTest {
             assertThat((List<?>) JsonPath.read(myBody, "$.data.grades")).hasSize(1);
             assertThat(num(myBody, "$.data.grades[0].totalScore")).isEqualTo(86.8);
             assertThat(num(myBody, "$.data.gpa")).isEqualTo(3.68);
-            assertThat((Object) JsonPath.read(myBody, "$.data.classRank")).isNull();
+            assertThat(num(myBody, "$.data.classRank")).isEqualTo(1); // Task10 真实排名：该班仅此生 → 第1
 
             // 教师改已发布成绩 → 403；学生录入 → 403（角色守卫）
             expectBiz(postJson("/api/grades/" + grade1 + "/change", teacher, "{\"usualScore\":99,\"experimentScore\":99,\"finalScore\":99,\"reason\":\"越权改分\"}"), 403, "无权限访问");
@@ -210,7 +210,7 @@ class GradeFlowIntegrationTest {
             assertThat((java.math.BigDecimal) mk.get("makeup_score")).isEqualByComparingTo("75.0");
             assertThat(((Number) mk.get("is_makeup_passed")).intValue()).isEqualTo(1);
 
-            // 学生视图：两条已发布；补考行 effective 60/1.00；同课重修 GPA 取最高 4.02；排名占位 null
+            // 学生视图：两条已发布；补考行 effective 60/1.00；同课重修 GPA 取最高 4.02；排名 Task10 真实实现
             myBody = mockMvc.perform(get("/api/grades/my").header("Authorization", "Bearer " + student))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
             List<Map<String, Object>> rows = JsonPath.read(myBody, "$.data.grades");
