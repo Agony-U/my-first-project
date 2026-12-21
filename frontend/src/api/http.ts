@@ -55,10 +55,31 @@ http.interceptors.response.use(
     }
     return Promise.reject(new Error(body.message || '请求失败'))
   },
-  // 情形 b：HTTP 4xx/5xx，error.response.data 为 Result JSON
-  (error: AxiosError<Result<unknown>>) => {
+  // 情形 b：HTTP 4xx/5xx，error.response.data 为 Result JSON（导出端点可能是 blob 包裹的 JSON）
+  (error: AxiosError<Result<unknown> | Blob>) => {
     const response = error.response
     if (response) {
+      // 导出容错（Task3 Minor#3）：responseType=blob 时错误体是 Blob，type 含 json 则读文本解析业务 message
+      if (response.data instanceof Blob && response.data.type.includes('json')) {
+        const status = response.status
+        void response.data
+          .text()
+          .then((text) => {
+            let parsed: Result<unknown> | null = null
+            try {
+              parsed = JSON.parse(text) as Result<unknown>
+            } catch {
+              // 非 JSON 文本：回退 HTTP 状态提示
+            }
+            if (status === 401 || parsed?.code === 401) {
+              handleUnauthorized(parsed?.message)
+              return
+            }
+            ElMessage.error(parsed?.message || '请求失败（HTTP ' + status + '）')
+          })
+          .catch(() => ElMessage.error('请求失败（HTTP ' + status + '）'))
+        return Promise.reject(error)
+      }
       const body = isResult(response.data) ? response.data : undefined
       if (response.status === 401 || body?.code === 401) {
         handleUnauthorized(body?.message)

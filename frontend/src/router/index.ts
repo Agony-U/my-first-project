@@ -2,7 +2,11 @@ import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import MainLayout from '@/layouts/MainLayout.vue'
 import LoginView from '@/views/login/LoginView.vue'
-import AdminHome from '@/views/admin/AdminHome.vue'
+// 统计与仪表盘（Task11）
+import Dashboard from '@/views/admin/Dashboard.vue'
+import SchoolStats from '@/views/admin/SchoolStats.vue'
+import ClassStats from '@/views/teacher/ClassStats.vue'
+import Transcript from '@/views/student/Transcript.vue'
 import Departments from '@/views/admin/Departments.vue'
 import Majors from '@/views/admin/Majors.vue'
 import Classes from '@/views/admin/Classes.vue'
@@ -61,9 +65,20 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         path: 'admin',
-        name: 'AdminHome',
-        component: AdminHome,
-        meta: { roles: ['ADMIN'], title: '首页', icon: 'HomeFilled' },
+        redirect: '/admin/dashboard',
+      },
+      // 统计前端（Task11）：数据仪表盘 / 学院统计（ADMIN）
+      {
+        path: 'admin/dashboard',
+        name: 'AdminDashboard',
+        component: Dashboard,
+        meta: { roles: ['ADMIN'], title: '数据仪表盘', icon: 'Odometer' },
+      },
+      {
+        path: 'admin/school-stats',
+        name: 'AdminSchoolStats',
+        component: SchoolStats,
+        meta: { roles: ['ADMIN'], title: '学院统计', icon: 'PieChart' },
       },
       // 基础数据管理（Task5）：URL 位于 /admin/ 下，菜单按 meta.icon/title/roles 自动生成
       {
@@ -166,6 +181,13 @@ const routes: RouteRecordRaw[] = [
         component: TeacherAppeals,
         meta: { roles: ['TEACHER'], title: '成绩异议', icon: 'ChatDotSquare' },
       },
+      // 统计前端（Task11）：班级统计（TEACHER 本人班）
+      {
+        path: 'teacher/class-stats',
+        name: 'TeacherClassStats',
+        component: ClassStats,
+        meta: { roles: ['TEACHER'], title: '班级统计', icon: 'TrendCharts' },
+      },
       {
         path: 'admin/grade-review',
         name: 'AdminGradeReview',
@@ -189,6 +211,13 @@ const routes: RouteRecordRaw[] = [
         name: 'StudentMyGrades',
         component: MyGrades,
         meta: { roles: ['STUDENT'], title: '我的成绩', icon: 'DataAnalysis' },
+      },
+      // 统计前端（Task11）：成绩单打印页（STUDENT）
+      {
+        path: 'student/transcript',
+        name: 'StudentTranscript',
+        component: Transcript,
+        meta: { roles: ['STUDENT'], title: '成绩单', icon: 'Printer' },
       },
       {
         path: 'student/appeals',

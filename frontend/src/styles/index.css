@@ -32,3 +32,36 @@ body {
 .layout-drawer .el-drawer__body {
   padding: 0;
 }
+
+/* 成绩单打印（Task11）：隐藏导航/侧栏/抽屉/按钮，A4 版式，内容区解除滚动与高度限制 */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  #app {
+    height: auto;
+    background: #fff;
+  }
+
+  .layout-aside,
+  .layout-header,
+  .layout-drawer,
+  .el-overlay,
+  .no-print {
+    display: none !important;
+  }
+
+  .layout,
+  .layout-body,
+  .layout-main {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: #fff;
+  }
+}
