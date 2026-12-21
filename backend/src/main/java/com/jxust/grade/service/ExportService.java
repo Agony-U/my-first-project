@@ -93,6 +93,7 @@ public class ExportService {
             Enrollment e = enrById.get(g.getEnrollmentId());
             Student s = e == null ? null : stuMap.get(e.getStudentId());
             BigDecimal eff = GradeCalc.effectiveTotal(g);
+            BigDecimal point = GradeCalc.pointOf(eff);
             data.add(List.of(
                     s == null ? DASH : s.getStudentNo(),
                     s == null ? DASH : s.getName(),
@@ -100,7 +101,7 @@ public class ExportService {
                     scoreCell(course == null ? null : course.getExperimentWeight(), g.getExperimentScore()),
                     scoreCell(course == null ? null : course.getFinalWeight(), g.getFinalScore()),
                     eff == null ? DASH : eff,
-                    GradeCalc.pointOf(eff) == null ? DASH : GradeCalc.pointOf(eff),
+                    point == null ? DASH : point,
                     statusZh(g.getStatus()),
                     makeupLabel(g),
                     retakeLabel(e)));

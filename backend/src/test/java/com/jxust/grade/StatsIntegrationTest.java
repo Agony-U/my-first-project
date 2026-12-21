@@ -197,6 +197,12 @@ class StatsIntegrationTest {
                     .andExpect(jsonPath("$.code").value(403));
             mockMvc.perform(get("/api/stats/by-department").header("Authorization", "Bearer " + s1))
                     .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/stats/by-class?classId=" + classId).header("Authorization", "Bearer " + s1))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(403));
+            mockMvc.perform(get("/api/stats/semester-trend").header("Authorization", "Bearer " + s1))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(403));
 
             // exports/grades 教师本人班 tc1 → 200 xlsx
             MvcResult exp = mockMvc.perform(get("/api/exports/grades?teachingClassId=" + tc1).header("Authorization", "Bearer " + t002))

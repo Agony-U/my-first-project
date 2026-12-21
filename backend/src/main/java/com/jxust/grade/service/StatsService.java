@@ -381,21 +381,18 @@ public class StatsService {
                     .computeIfAbsent(c.student().getId(), k -> new ArrayList<>())
                     .add(new GradeCalc.GpaItem(c.course().getId(), c.effective(), c.course().getCredit()));
         }
-        List<Long> semIds = new ArrayList<>(semMap.keySet());
+        // 裁定（Task10 polish）：跳过无 PUBLISHED 成绩的学期，与 studentMe 趋势同口径，
+        // 避免空学期 gpa=0.00 在 Task11 趋势图被画成误导性低谷。仅遍历 semStudentItems 键（semesterId 升序）。
+        List<Long> semIds = new ArrayList<>(semStudentItems.keySet());
         Collections.sort(semIds);
         List<SemesterTrend> out = new ArrayList<>();
         for (Long sid : semIds) {
-            Map<Long, List<GradeCalc.GpaItem>> byStudent = semStudentItems.getOrDefault(sid, Map.of());
-            BigDecimal gpa;
-            if (byStudent.isEmpty()) {
-                gpa = ZERO;
-            } else {
-                BigDecimal sum = BigDecimal.ZERO;
-                for (List<GradeCalc.GpaItem> items : byStudent.values()) {
-                    sum = sum.add(GradeCalc.gpaOf(items));
-                }
-                gpa = sum.divide(BigDecimal.valueOf(byStudent.size()), 2, RoundingMode.HALF_UP);
+            Map<Long, List<GradeCalc.GpaItem>> byStudent = semStudentItems.get(sid);
+            BigDecimal sum = BigDecimal.ZERO;
+            for (List<GradeCalc.GpaItem> items : byStudent.values()) {
+                sum = sum.add(GradeCalc.gpaOf(items));
             }
+            BigDecimal gpa = sum.divide(BigDecimal.valueOf(byStudent.size()), 2, RoundingMode.HALF_UP);
             Semester s = semMap.get(sid);
             out.add(new SemesterTrend(sid, s == null ? null : s.getName(), gpa));
         }
