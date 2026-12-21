@@ -50,13 +50,20 @@ public final class GradeCalc {
         return weightedSum.divide(HUNDRED, 1, RoundingMode.HALF_UP);
     }
 
-    /** 补考通过（makeup_score>=60）按 60 记，否则取原总分。判据与 countFailedPublished SQL 一致。 */
+    /**
+     * 有效总评：及格的原总分优先（修复轮 Minor#4：补考通过后教务改分把 total 抬到>=60，取更正后高分）；
+     * 否则补考通过（makeup_score>=60）按 60 记；否则取原总分。判据与 countFailedPublished SQL 一致。
+     */
     public static BigDecimal effectiveTotal(Grade grade) {
+        BigDecimal total = grade.getTotalScore();
+        if (total != null && total.compareTo(SIXTY) >= 0) {
+            return total;
+        }
         BigDecimal makeup = grade.getMakeupScore();
         if (makeup != null && makeup.compareTo(SIXTY) >= 0) {
             return new BigDecimal("60.0");
         }
-        return grade.getTotalScore();
+        return total;
     }
 
     /** 绩点：不及格 0；否则 min((分数-50)/10, 5.0)，HALF_UP 保留 2 位；null 入参返回 null。 */

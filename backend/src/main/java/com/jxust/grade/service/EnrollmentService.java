@@ -258,7 +258,15 @@ public class EnrollmentService {
         Grade grade = new Grade();
         grade.setEnrollmentId(enrollmentId);
         grade.setStatus("DRAFT");
-        gradeMapper.insert(grade);
+        try {
+            gradeMapper.insert(grade);
+        } catch (DuplicateKeyException e) {
+            // 修复轮 Minor#3：并发复活另一线程已建成绩（uk_grade_enrollment 兜底），重查确认存在保持幂等
+            Grade concurrent = gradeMapper.selectOne(new QueryWrapper<Grade>().eq("enrollment_id", enrollmentId));
+            if (concurrent == null) {
+                throw e; // 冲突却重查无果：不吞异常，原样抛出
+            }
+        }
     }
 
     private Enrollment findExisting(Long studentId, Long teachingClassId) {

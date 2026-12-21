@@ -491,4 +491,123 @@ class GradeServiceTest {
         assertThat(view.classRank()).isNull();
         assertThat(view.majorRank()).isNull();
     }
+
+    // ---------- 修复轮 Important#1：学生列表强制 PUBLISHED + 视图剔除内部驳回理由 ----------
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void pageForUserStudentForcesPublishedIgnoringRequestedStatus() {
+        Student student = new Student();
+        student.setId(4L);
+        when(studentMapper.selectOne(any())).thenReturn(student);
+        Enrollment e = enrollmentMapper.selectById(9L);
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(e));
+        Page<Grade> p = new Page<>(1, 10);
+        p.setRecords(List.of());
+        p.setTotal(0);
+        when(gradeMapper.selectPage(any(), any())).thenReturn(p);
+        LoginUser user = new LoginUser(3L, "2023010101", "STUDENT");
+        service.pageForUser(user, null, "DRAFT", 1, 10); // 请求 DRAFT 应被忽略
+        ArgumentCaptor<QueryWrapper> captor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(gradeMapper).selectPage(any(), captor.capture());
+        QueryWrapper wrapper = captor.getValue();
+        wrapper.getSqlSegment(); // 触发渲染后再断言参数
+        assertThat(wrapper.getSqlSegment()).contains("status");
+        assertThat(wrapper.getParamNameValuePairs().containsValue("PUBLISHED")).isTrue();
+        assertThat(wrapper.getParamNameValuePairs().containsValue("DRAFT")).isFalse();
+    }
+
+    @Test
+    void pageForUserStudentViewHidesRejectReason() {
+        Student student = new Student();
+        student.setId(4L);
+        when(studentMapper.selectOne(any())).thenReturn(student);
+        Enrollment e = enrollmentMapper.selectById(9L);
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(e));
+        Grade published = new Grade();
+        published.setId(100L);
+        published.setEnrollmentId(9L);
+        published.setStatus("PUBLISHED");
+        published.setTotalScore(bd("80"));
+        published.setRejectReason("内部驳回理由");
+        Page<Grade> p = new Page<>(1, 10);
+        p.setRecords(List.of(published));
+        p.setTotal(1);
+        when(gradeMapper.selectPage(any(), any())).thenReturn(p);
+        Student info = new Student();
+        info.setId(4L);
+        info.setStudentNo("2023010102");
+        info.setName("张伟");
+        when(studentMapper.selectList(any())).thenReturn(List.of(info));
+        TeachingClass tc = teachingClassMapper.selectById(21L);
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of(tc));
+        Course c = courseMapper.selectById(15L);
+        when(courseMapper.selectList(any())).thenReturn(List.of(c));
+        LoginUser user = new LoginUser(3L, "2023010101", "STUDENT");
+        PageResult<GradeView> result = service.pageForUser(user, null, null, 1, 10);
+        assertThat(result.records()).hasSize(1);
+        assertThat(result.records().get(0).rejectReason()).isNull();
+    }
+
+    @Test
+    void myGradesHidesRejectReason() {
+        Enrollment e = enrollmentMapper.selectById(9L);
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(e));
+        Grade g = new Grade();
+        g.setId(100L);
+        g.setEnrollmentId(9L);
+        g.setStatus("PUBLISHED");
+        g.setTotalScore(bd("80"));
+        g.setRejectReason("内部驳回理由");
+        when(gradeMapper.selectList(any())).thenReturn(List.of(g));
+        TeachingClass tc = teachingClassMapper.selectById(21L);
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of(tc));
+        Course c = courseMapper.selectById(15L);
+        when(courseMapper.selectList(any())).thenReturn(List.of(c));
+        Student info = new Student();
+        info.setId(4L);
+        info.setStudentNo("2023010102");
+        info.setName("张伟");
+        when(studentMapper.selectList(any())).thenReturn(List.of(info));
+        when(statsService.classRank(4L)).thenReturn(null);
+        when(statsService.majorRank(4L)).thenReturn(null);
+        MyGradesView view = service.myGrades(4L);
+        assertThat(view.grades()).hasSize(1);
+        assertThat(view.grades().get(0).rejectReason()).isNull();
+    }
+
+    @Test
+    void pageForUserTeacherViewKeepsRejectReason() {
+        // 净化只作用于学生视图：教师/管理员仍可见驳回理由
+        grade.setRejectReason("录入有误，请复核");
+        TeachingClass tc = teachingClassMapper.selectById(21L);
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of(tc));
+        Enrollment e = enrollmentMapper.selectById(9L);
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(e));
+        Page<Grade> p = new Page<>(1, 10);
+        p.setRecords(List.of(grade));
+        p.setTotal(1);
+        when(gradeMapper.selectPage(any(), any())).thenReturn(p);
+        Student info = new Student();
+        info.setId(4L);
+        info.setStudentNo("2023010102");
+        info.setName("张伟");
+        when(studentMapper.selectList(any())).thenReturn(List.of(info));
+        Course c = courseMapper.selectById(15L);
+        when(courseMapper.selectList(any())).thenReturn(List.of(c));
+        LoginUser user = new LoginUser(TEACHER_USER_ID, "T002", "TEACHER");
+        PageResult<GradeView> result = service.pageForUser(user, null, null, 1, 10);
+        assertThat(result.records().get(0).rejectReason()).isEqualTo("录入有误，请复核");
+    }
+
+    // ---------- 修复轮 Minor#5：补考资格 null 总评分支消息拆分 ----------
+
+    @Test
+    void enterMakeupRejectsNullTotalWithDistinctMessage() {
+        grade.setStatus("PUBLISHED");
+        grade.setTotalScore(null);
+        BizException ex = catchThrowableOfType(
+                () -> service.enterMakeup(TEACHER_USER_ID, 100L, bd("70")), BizException.class);
+        assertThat(ex.getMessage()).isEqualTo("成绩未录全，不具备补考资格");
+    }
 }

@@ -177,7 +177,10 @@ public class GradeService {
         if (!PUBLISHED.equals(grade.getStatus())) {
             throw new BizException("仅已发布成绩可录入补考");
         }
-        if (grade.getTotalScore() == null || grade.getTotalScore().compareTo(SIXTY) >= 0) {
+        if (grade.getTotalScore() == null) {
+            throw new BizException("成绩未录全，不具备补考资格");
+        }
+        if (grade.getTotalScore().compareTo(SIXTY) >= 0) {
             throw new BizException("总评成绩及格，不具备补考资格");
         }
         if (makeupScore == null) {
@@ -231,16 +234,20 @@ public class GradeService {
         if (enrollmentIds != null && enrollmentIds.isEmpty()) {
             return PageResult.of(List.of(), 0, page, size);
         }
+        boolean studentView = "STUDENT".equals(user.role());
         QueryWrapper<Grade> wrapper = new QueryWrapper<>();
         if (enrollmentIds != null) {
             wrapper.in("enrollment_id", enrollmentIds);
         }
-        if (status != null && !status.isBlank()) {
+        if (studentView) {
+            // 修复轮 Important#1：学生仅可见 PUBLISHED，忽略请求传入的 status
+            wrapper.eq("status", PUBLISHED);
+        } else if (status != null && !status.isBlank()) {
             wrapper.eq("status", status);
         }
         wrapper.orderByDesc("id");
         Page<Grade> result = gradeMapper.selectPage(new Page<>(page, size), wrapper);
-        return PageResult.of(toViews(result.getRecords()), result.getTotal(), page, size);
+        return PageResult.of(toViews(result.getRecords(), studentView), result.getTotal(), page, size);
     }
 
     /** 学生本人成绩：仅 PUBLISHED + GPA（同课重修取最高，补考过按60）+ 排名占位（Task10）。 */
@@ -253,7 +260,7 @@ public class GradeService {
             List<Long> ids = enrollments.stream().map(Enrollment::getId).toList();
             List<Grade> published = gradeMapper.selectList(
                     new QueryWrapper<Grade>().in("enrollment_id", ids).eq("status", PUBLISHED).orderByDesc("id"));
-            views = toViews(published);
+            views = toViews(published, true); // 学生视图剔除内部驳回理由（修复轮 Important#1）
             List<GradeCalc.GpaItem> items = views.stream()
                     .map(v -> new GradeCalc.GpaItem(v.courseId(), v.effectiveTotal(), v.credit()))
                     .toList();
@@ -350,6 +357,11 @@ public class GradeService {
 
     /** 批量装配视图：成绩→选课→学生/教学班→课程，避免逐行 N+1。 */
     private List<GradeView> toViews(List<Grade> grades) {
+        return toViews(grades, false);
+    }
+
+    /** 批量装配视图；studentView=true 时剔除内部驳回理由（修复轮 Important#1，教师/管理员视图不受影响）。 */
+    private List<GradeView> toViews(List<Grade> grades, boolean studentView) {
         if (grades.isEmpty()) {
             return List.of();
         }
@@ -389,7 +401,7 @@ public class GradeService {
                     grade.getUsualScore(), grade.getExperimentScore(), grade.getFinalScore(),
                     grade.getTotalScore(), grade.getGradePoint(),
                     effective, GradeCalc.pointOf(effective),
-                    grade.getStatus(), grade.getRejectReason(), grade.getMakeupScore(), grade.getIsMakeupPassed(),
+                    grade.getStatus(), studentView ? null : grade.getRejectReason(), grade.getMakeupScore(), grade.getIsMakeupPassed(),
                     enrollment == null ? null : enrollment.getIsRetake(),
                     grade.getSubmittedAt(), grade.getPublishedAt()));
         }

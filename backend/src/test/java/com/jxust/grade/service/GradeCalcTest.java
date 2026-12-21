@@ -116,6 +116,15 @@ class GradeCalcTest {
     }
 
     @Test
+    void effectiveTotalPrefersPassedOriginalOverMakeupSixty() {
+        // 修复轮 Minor#4：补考通过后教务改分把原总分抬到>=60，更正后的高分优先于补考60
+        assertThat(GradeCalc.effectiveTotal(grade("80", "70"))).isEqualByComparingTo("80");
+        assertThat(GradeCalc.effectiveTotal(grade("60", "70"))).isEqualByComparingTo("60");
+        // 原总分仍不及格时补考过按60记（既有口径不变）
+        assertThat(GradeCalc.effectiveTotal(grade("59.9", "70"))).isEqualByComparingTo("60");
+    }
+
+    @Test
     void makeupPassedPointIsOne() {
         Grade g = grade("50", "70");
         assertThat(GradeCalc.pointOf(GradeCalc.effectiveTotal(g))).isEqualByComparingTo("1.0");

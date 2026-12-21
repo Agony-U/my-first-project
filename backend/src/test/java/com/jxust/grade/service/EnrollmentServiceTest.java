@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -626,6 +627,24 @@ class EnrollmentServiceTest {
         when(gradeMapper.selectOne(any())).thenReturn(existing);
         enrollmentService.select(4L, 10L);
         verify(gradeMapper, never()).insert(any(Grade.class));
+    }
+
+    @Test
+    void selectRevivalDuplicateInsertIsIdempotent() {
+        // 修复轮 Minor#3：并发复活两线程均 insert → uk_grade_enrollment 冲突，捕获后重查保证幂等
+        Enrollment withdrawn = enrollment(100L, 4L, 10L, "WITHDRAWN");
+        when(enrollmentMapper.selectOne(any())).thenReturn(withdrawn);
+        Grade existing = new Grade();
+        existing.setId(500L);
+        existing.setEnrollmentId(100L);
+        existing.setStatus("DRAFT");
+        when(gradeMapper.selectOne(any())).thenReturn(null, existing);
+        when(gradeMapper.insert(any(Grade.class)))
+                .thenThrow(new DuplicateKeyException("Duplicate entry for key 'uk_grade_enrollment'"));
+        Enrollment result = enrollmentService.select(4L, 10L);
+        assertThat(result.getStatus()).isEqualTo("SELECTED");
+        verify(gradeMapper, times(1)).insert(any(Grade.class));
+        verify(gradeMapper, times(2)).selectOne(any());
     }
 
     @Test

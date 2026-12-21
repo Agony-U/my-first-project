@@ -143,6 +143,17 @@ class GradeFlowIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT status FROM grade WHERE id=" + grade1, String.class)).isEqualTo("DRAFT");
             assertThat(jdbc.queryForObject("SELECT reject_reason FROM grade WHERE id=" + grade1, String.class)).isEqualTo("期末卷面复核有误");
 
+            // 修复轮 Important#1：学生缺省列表仅见 PUBLISHED —— DRAFT 与内部驳回理由不得泄露
+            String studentListBody = mockMvc.perform(get("/api/grades").header("Authorization", "Bearer " + student))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(num(studentListBody, "$.code")).isZero();
+            assertThat(num(studentListBody, "$.data.total")).isZero();
+            // 显式请求 DRAFT 也被忽略（强制 PUBLISHED 闸门）
+            String draftListBody = mockMvc.perform(get("/api/grades").param("status", "DRAFT")
+                            .header("Authorization", "Bearer " + student))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(num(draftListBody, "$.data.total")).isZero();
+
             // 重录 80/90/88 → 86.8 → 提交 → 通过 → PUBLISHED，学生可见 + GPA
             putJson("/api/grades/" + grade1, teacher, "{\"usualScore\":80,\"experimentScore\":90,\"finalScore\":88}");
             postJson("/api/grades/" + grade1 + "/submit", teacher, "");
