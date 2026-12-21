@@ -291,9 +291,9 @@ async function confirmReject() {
               v-model="acceptForm.reply"
               type="textarea"
               :rows="3"
-              maxlength="500"
+              maxlength="255"
               show-word-limit
-              placeholder="请填写处理答复（必填，将作为改分理由留痕并答复学生）"
+              placeholder="请填写处理答复（必填，≤255 字，将作为改分理由留痕并答复学生）"
             />
           </el-form-item>
         </el-form>

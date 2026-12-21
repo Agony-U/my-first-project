@@ -17,10 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 课程管理接口（仅 ADMIN）。 */
+/** 课程管理接口（读：任何登录角色，教师录入需课程权重/学期参考；写：仅 ADMIN）。 */
 @RestController
 @RequestMapping("/api/courses")
-@PreAuthorize("hasRole('ADMIN')")
 public class CourseController {
 
     private final CourseService courseService;
@@ -36,16 +35,19 @@ public class CourseController {
         return Result.ok(courseService.page(page, size, keyword));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public Result<Course> create(@Valid @RequestBody CourseForm form) {
         return Result.ok(courseService.create(form));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public Result<Course> update(@PathVariable Long id, @Valid @RequestBody CourseForm form) {
         return Result.ok(courseService.update(id, form));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         courseService.delete(id);

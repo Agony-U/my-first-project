@@ -17,10 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 学期管理接口（仅 ADMIN）。 */
+/** 学期管理接口（读：任何登录角色，教师录入需课程权重/学期参考；写：仅 ADMIN）。 */
 @RestController
 @RequestMapping("/api/semesters")
-@PreAuthorize("hasRole('ADMIN')")
 public class SemesterController {
 
     private final SemesterService semesterService;
@@ -36,16 +35,19 @@ public class SemesterController {
         return Result.ok(semesterService.page(page, size, keyword));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public Result<Semester> create(@Valid @RequestBody SemesterForm form) {
         return Result.ok(semesterService.create(form));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public Result<Semester> update(@PathVariable Long id, @Valid @RequestBody SemesterForm form) {
         return Result.ok(semesterService.update(id, form));
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         semesterService.delete(id);

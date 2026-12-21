@@ -18,11 +18,11 @@ const loading = ref(false)
 async function load() {
   loading.value = true
   try {
-    const [list, sem] = await Promise.all([myClassesApi(), semesterList({ page: 1, size: 100 })])
-    classes.value = list
-    semesters.value = sem.records
-  } catch {
-    // 拦截器已提示
+    // 核心表格与参考数据独立加载：学期端点失败不清空教学班表（去掉全有全无放大器）
+    const [listRes, semRes] = await Promise.allSettled([myClassesApi(), semesterList({ page: 1, size: 100 })])
+    if (listRes.status === 'fulfilled') classes.value = listRes.value
+    if (semRes.status === 'fulfilled') semesters.value = semRes.value.records
+    // 任一失败拦截器已提示
   } finally {
     loading.value = false
   }
@@ -34,6 +34,16 @@ onMounted(load)
 const filtered = computed(() =>
   semesterId.value == null ? classes.value : classes.value.filter((c) => c.semesterId === semesterId.value),
 )
+
+// 学期选项：/semesters 列表 + 教学班冗余字段派生（参考端点失败时筛选仍可用）
+const semesterOptions = computed(() => {
+  const map = new Map<number, string>()
+  for (const s of semesters.value) map.set(s.id, s.name)
+  for (const c of classes.value) {
+    if (c.semesterId != null && !map.has(c.semesterId)) map.set(c.semesterId, c.semesterName ?? `学期${c.semesterId}`)
+  }
+  return [...map.entries()].map(([id, name]) => ({ id, name }))
+})
 
 function statusTagType(status: string): 'primary' | 'warning' | 'info' {
   if (status === '选课中') return 'primary'
@@ -55,7 +65,7 @@ function enterGradeEntry(row: TeachingClassView) {
         clearable
         class="semester-select"
       >
-        <el-option v-for="s in semesters" :key="s.id" :label="s.name" :value="s.id" />
+        <el-option v-for="s in semesterOptions" :key="s.id" :label="s.name" :value="s.id" />
       </el-select>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
       <span class="toolbar-tip">点击「录入成绩」进入该教学班的成绩录入页</span>

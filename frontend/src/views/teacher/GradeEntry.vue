@@ -45,18 +45,18 @@ async function load() {
   const seq = ++reqSeq
   loading.value = true
   try {
-    const [gradeData, myClasses, courseData] = await Promise.all([
+    // 核心成绩表与参考数据（教学班/课程权重）独立加载：参考端点失败不清空成绩表（去掉全有全无放大器）
+    const [gradeRes, classRes, courseRes] = await Promise.allSettled([
       gradePage({ page: 1, size: 100, teachingClassId: tcId }),
       myClassesApi(),
       courseList({ page: 1, size: 100 }),
     ])
     if (seq !== reqSeq) return
-    rows.value = gradeData.records.map(toRow)
-    classInfo.value = myClasses.find((c) => c.id === tcId) ?? null
+    if (gradeRes.status === 'fulfilled') rows.value = gradeRes.value.records.map(toRow)
+    if (classRes.status === 'fulfilled') classInfo.value = classRes.value.find((c) => c.id === tcId) ?? null
     const courseId = classInfo.value?.courseId ?? rows.value[0]?.courseId ?? null
-    course.value = courseData.records.find((c) => c.id === courseId) ?? null
-  } catch {
-    // 拦截器已提示（越权 403 / 未登录 401 等）
+    if (courseRes.status === 'fulfilled') course.value = courseRes.value.records.find((c) => c.id === courseId) ?? null
+    // 任一失败拦截器已提示（越权 403 / 未登录 401 等）；课程权重未取到时输入禁用，安全降级
   } finally {
     if (seq === reqSeq) loading.value = false
   }
@@ -180,6 +180,11 @@ async function saveRow(row: GradeRow) {
   }
 }
 
+// 编辑缓冲与服务端已存值是否不一致（脏行）
+function isDirty(row: GradeRow): boolean {
+  return row.editUsual !== row.usualScore || row.editExperiment !== row.experimentScore || row.editFinal !== row.finalScore
+}
+
 async function submitRow(row: GradeRow) {
   const missing = missingRequired(row)
   if (missing.length > 0) {
@@ -188,6 +193,11 @@ async function submitRow(row: GradeRow) {
   }
   row.acting = true
   try {
+    // 先存后提：脏行（编辑未保存）先 PUT 当前缓冲再提交，保证提交值=预览值（所见即所提交）
+    if (isDirty(row)) {
+      const saved = await saveDraft(row.id, scoreDto(row))
+      mergeGrade(row, saved)
+    }
     const g = await submit(row.id)
     mergeGrade(row, g)
     ElMessage.success(`「${row.studentName ?? row.studentNo}」已提交，等待教务审核`)
@@ -223,6 +233,11 @@ async function batchSubmit() {
   for (const row of complete) {
     row.acting = true
     try {
+      // 先存后提：与单行提交一致，脏行先保存缓冲再提交
+      if (isDirty(row)) {
+        const saved = await saveDraft(row.id, scoreDto(row))
+        mergeGrade(row, saved)
+      }
       const g = await submit(row.id)
       mergeGrade(row, g)
       ok++

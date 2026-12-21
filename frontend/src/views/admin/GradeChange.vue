@@ -20,7 +20,8 @@ const form = ref<{
   reason: string
 }>({ usualScore: null, experimentScore: null, finalScore: null, reason: '' })
 
-// 打开时回填当前分数并取课程权重（权重 0 项禁用免填）
+// 打开时回填当前分数并取课程权重（权重 0 项禁用免填）。
+// immediate：GradeReview 以 v-if 挂载本组件时 visible 已为 true，无 immediate 首开不触发 watch → 不回填/不禁用/跳过必录校验
 watch(visible, async (v) => {
   if (!v) return
   form.value = {
@@ -36,7 +37,7 @@ watch(visible, async (v) => {
   } catch {
     // 拦截器已提示；权重未知时三项均可编辑，由后端校验完整性
   }
-})
+}, { immediate: true })
 
 function usualDisabled(): boolean {
   return course.value?.usualWeight === 0

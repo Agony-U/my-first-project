@@ -15,11 +15,14 @@ const router = useRouter()
 const view = ref<MyGradesView | null>(null)
 const appealByGrade = ref<Map<number, AppealView>>(new Map())
 const loading = ref(false)
+let reqSeq = 0
 
 async function load() {
+  const seq = ++reqSeq
   loading.value = true
   try {
     const [data, appeals] = await Promise.all([myGradesApi(), appealPage({ page: 1, size: 100 })])
+    if (seq !== reqSeq) return
     view.value = data
     const map = new Map<number, AppealView>()
     for (const a of appeals.records) map.set(a.gradeId, a)
@@ -27,7 +30,7 @@ async function load() {
   } catch {
     // 拦截器已提示
   } finally {
-    loading.value = false
+    if (seq === reqSeq) loading.value = false
   }
 }
 
