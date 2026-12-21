@@ -145,6 +145,8 @@ class EnrollmentIntegrationTest {
             assertThat((String) JsonPath.read(okBody, "$.data.status")).isEqualTo("SELECTED");
             assertThat(((Number) JsonPath.read(okBody, "$.data.isRetake")).intValue()).isZero();
             long enrollPub = ((Number) JsonPath.read(okBody, "$.data.id")).longValue();
+            // Task8：选课成功自动创建 DRAFT 成绩（各分数为空）
+            assertThat(jdbc.queryForObject("SELECT status FROM grade WHERE enrollment_id=" + enrollPub, String.class)).isEqualTo("DRAFT");
             // 满员（capacity=1，规则②先于④：本人重复选满员班也报容量已满）
             expectBiz(postJson("/api/enrollments", stuB, "{\"teachingClassId\":" + tcPub + "}"), 400, "容量已满");
             // 时间冲突（day1 2-3 与已选 1-2 端点相等）
@@ -187,14 +189,18 @@ class EnrollmentIntegrationTest {
                     .andExpect(jsonPath("$.code").value(403));
             mockMvc.perform(delete("/api/enrollments/" + enrollPub).header("Authorization", "Bearer " + stuA))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+            // Task8：退选删除 DRAFT 成绩
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM grade WHERE enrollment_id=" + enrollPub, Long.class)).isZero();
             // 退选后重选：复用原记录（UNIQUE 占位复活）
             String reviveBody = postJson("/api/enrollments", stuA, "{\"teachingClassId\":" + tcPub + "}");
             assertThat(((Number) JsonPath.read(reviveBody, "$.code")).intValue()).isZero();
             assertThat(((Number) JsonPath.read(reviveBody, "$.data.id")).longValue()).isEqualTo(enrollPub);
             assertThat((String) JsonPath.read(reviveBody, "$.data.status")).isEqualTo("SELECTED");
+            // Task8：复活补建 DRAFT 成绩
+            assertThat(jdbc.queryForObject("SELECT status FROM grade WHERE enrollment_id=" + enrollPub, String.class)).isEqualTo("DRAFT");
 
             // 成绩态：SUBMITTED 拒绝退选；DRAFT 允许
-            jdbc.update("INSERT INTO grade (enrollment_id, status) VALUES (" + enrollPub + ", 'SUBMITTED')");
+            jdbc.update("UPDATE grade SET status='SUBMITTED' WHERE enrollment_id=" + enrollPub);
             expectBiz2(mockMvc.perform(delete("/api/enrollments/" + enrollPub).header("Authorization", "Bearer " + stuA))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8), "成绩已提交，不可退选");
             jdbc.update("UPDATE grade SET status='DRAFT' WHERE enrollment_id=" + enrollPub);
@@ -202,11 +208,11 @@ class EnrollmentIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
 
             // 重修标记：同 course 已发布不及格 → is_retake=1；补考通过 → 0
-            jdbc.update("INSERT INTO grade (enrollment_id, total_score, status) VALUES (" + enrollMajor + ", 50.0, 'PUBLISHED')");
+            jdbc.update("UPDATE grade SET total_score=50.0, status='PUBLISHED' WHERE enrollment_id=" + enrollMajor);
             String retakeBody = postJson("/api/enrollments", stuA, "{\"teachingClassId\":" + tcMajor2 + "}");
             assertThat(((Number) JsonPath.read(retakeBody, "$.code")).intValue()).isZero();
             assertThat(((Number) JsonPath.read(retakeBody, "$.data.isRetake")).intValue()).isEqualTo(1);
-            jdbc.update("UPDATE grade SET makeup_score=70.0 WHERE enrollment_id=" + enrollMajor);
+            jdbc.update("UPDATE grade SET makeup_score=70.0, is_makeup_passed=1 WHERE enrollment_id=" + enrollMajor);
             String noRetakeBody = postJson("/api/enrollments", stuA, "{\"teachingClassId\":" + tcMajor3 + "}");
             assertThat(((Number) JsonPath.read(noRetakeBody, "$.code")).intValue()).isZero();
             assertThat(((Number) JsonPath.read(noRetakeBody, "$.data.isRetake")).intValue()).isZero();

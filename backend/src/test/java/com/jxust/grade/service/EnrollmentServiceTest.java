@@ -8,6 +8,7 @@ import com.jxust.grade.dto.ScheduleView;
 import com.jxust.grade.entity.ClassInfo;
 import com.jxust.grade.entity.Course;
 import com.jxust.grade.entity.Enrollment;
+import com.jxust.grade.entity.Grade;
 import com.jxust.grade.entity.Major;
 import com.jxust.grade.entity.Semester;
 import com.jxust.grade.entity.Student;
@@ -16,6 +17,7 @@ import com.jxust.grade.entity.TeachingClass;
 import com.jxust.grade.mapper.ClassInfoMapper;
 import com.jxust.grade.mapper.CourseMapper;
 import com.jxust.grade.mapper.EnrollmentMapper;
+import com.jxust.grade.mapper.GradeMapper;
 import com.jxust.grade.mapper.MajorMapper;
 import com.jxust.grade.mapper.SemesterMapper;
 import com.jxust.grade.mapper.StudentMapper;
@@ -53,6 +55,7 @@ class EnrollmentServiceTest {
     private StudentMapper studentMapper;
     private ClassInfoMapper classInfoMapper;
     private MajorMapper majorMapper;
+    private GradeMapper gradeMapper;
     private EnrollmentService enrollmentService;
 
     @BeforeEach
@@ -65,6 +68,7 @@ class EnrollmentServiceTest {
         studentMapper = mock(StudentMapper.class);
         classInfoMapper = mock(ClassInfoMapper.class);
         majorMapper = mock(MajorMapper.class);
+        gradeMapper = mock(GradeMapper.class);
 
         when(semesterMapper.selectById(1L)).thenReturn(openSemester());
         when(teachingClassMapper.selectById(10L)).thenReturn(teachingClass(10L, 1L, 1, 1, 2, 30));
@@ -78,7 +82,7 @@ class EnrollmentServiceTest {
             return 1;
         });
         enrollmentService = new EnrollmentService(enrollmentMapper, teachingClassMapper, semesterMapper,
-                courseMapper, teacherMapper, studentMapper, classInfoMapper, majorMapper);
+                courseMapper, teacherMapper, studentMapper, classInfoMapper, majorMapper, gradeMapper);
     }
 
     private Semester openSemester() {
@@ -577,5 +581,66 @@ class EnrollmentServiceTest {
         assertThatThrownBy(() -> enrollmentService.select(4L, 10L))
                 .isInstanceOf(BizException.class).hasMessage("该课程仅限开课学院学生选修");
         verify(enrollmentMapper, never()).insert(any(Enrollment.class));
+    }
+
+    // ---------- Task8：成绩随选课自动创建 / 退选删除 DRAFT ----------
+
+    @Test
+    void selectCreatesDraftGrade() {
+        Enrollment result = enrollmentService.select(4L, 10L);
+        ArgumentCaptor<Grade> captor = ArgumentCaptor.forClass(Grade.class);
+        verify(gradeMapper).insert(captor.capture());
+        Grade g = captor.getValue();
+        assertThat(g.getEnrollmentId()).isEqualTo(result.getId());
+        assertThat(g.getStatus()).isEqualTo("DRAFT");
+        assertThat(g.getUsualScore()).isNull();
+        assertThat(g.getExperimentScore()).isNull();
+        assertThat(g.getFinalScore()).isNull();
+        assertThat(g.getTotalScore()).isNull();
+        assertThat(g.getGradePoint()).isNull();
+        assertThat(g.getMakeupScore()).isNull();
+        assertThat(g.getIsMakeupPassed()).isNull();
+    }
+
+    @Test
+    void selectRevivalCreatesGradeWhenMissing() {
+        Enrollment withdrawn = enrollment(100L, 4L, 10L, "WITHDRAWN");
+        when(enrollmentMapper.selectOne(any())).thenReturn(withdrawn);
+        when(gradeMapper.selectOne(any())).thenReturn(null);
+        enrollmentService.select(4L, 10L);
+        verify(enrollmentMapper).updateById(withdrawn);
+        ArgumentCaptor<Grade> captor = ArgumentCaptor.forClass(Grade.class);
+        verify(gradeMapper).insert(captor.capture());
+        assertThat(captor.getValue().getEnrollmentId()).isEqualTo(100L);
+        assertThat(captor.getValue().getStatus()).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void selectRevivalKeepsExistingGrade() {
+        Enrollment withdrawn = enrollment(100L, 4L, 10L, "WITHDRAWN");
+        when(enrollmentMapper.selectOne(any())).thenReturn(withdrawn);
+        Grade existing = new Grade();
+        existing.setId(500L);
+        existing.setEnrollmentId(100L);
+        existing.setStatus("DRAFT");
+        when(gradeMapper.selectOne(any())).thenReturn(existing);
+        enrollmentService.select(4L, 10L);
+        verify(gradeMapper, never()).insert(any(Grade.class));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void withdrawDeletesDraftGrade() {
+        Enrollment e = enrollment(100L, 4L, 10L, "SELECTED");
+        when(enrollmentMapper.selectById(100L)).thenReturn(e);
+        when(enrollmentMapper.findGradeStatus(100L)).thenReturn("DRAFT");
+        enrollmentService.withdraw(4L, 100L);
+        ArgumentCaptor<QueryWrapper> captor = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(gradeMapper).delete(captor.capture());
+        QueryWrapper wrapper = captor.getValue();
+        wrapper.getSqlSegment();
+        assertThat(wrapper.getSqlSegment()).contains("enrollment_id");
+        assertThat(wrapper.getParamNameValuePairs().containsValue(100L)).isTrue();
+        assertThat(e.getStatus()).isEqualTo("WITHDRAWN");
     }
 }

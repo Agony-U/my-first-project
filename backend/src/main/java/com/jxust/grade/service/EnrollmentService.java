@@ -10,6 +10,7 @@ import com.jxust.grade.dto.ScheduleView;
 import com.jxust.grade.entity.ClassInfo;
 import com.jxust.grade.entity.Course;
 import com.jxust.grade.entity.Enrollment;
+import com.jxust.grade.entity.Grade;
 import com.jxust.grade.entity.Major;
 import com.jxust.grade.entity.Semester;
 import com.jxust.grade.entity.Student;
@@ -18,6 +19,7 @@ import com.jxust.grade.entity.TeachingClass;
 import com.jxust.grade.mapper.ClassInfoMapper;
 import com.jxust.grade.mapper.CourseMapper;
 import com.jxust.grade.mapper.EnrollmentMapper;
+import com.jxust.grade.mapper.GradeMapper;
 import com.jxust.grade.mapper.MajorMapper;
 import com.jxust.grade.mapper.SemesterMapper;
 import com.jxust.grade.mapper.StudentMapper;
@@ -52,11 +54,13 @@ public class EnrollmentService {
     private final StudentMapper studentMapper;
     private final ClassInfoMapper classInfoMapper;
     private final MajorMapper majorMapper;
+    private final GradeMapper gradeMapper;
 
     public EnrollmentService(EnrollmentMapper enrollmentMapper, TeachingClassMapper teachingClassMapper,
                              SemesterMapper semesterMapper, CourseMapper courseMapper,
                              TeacherMapper teacherMapper, StudentMapper studentMapper,
-                             ClassInfoMapper classInfoMapper, MajorMapper majorMapper) {
+                             ClassInfoMapper classInfoMapper, MajorMapper majorMapper,
+                             GradeMapper gradeMapper) {
         this.enrollmentMapper = enrollmentMapper;
         this.teachingClassMapper = teachingClassMapper;
         this.semesterMapper = semesterMapper;
@@ -65,6 +69,7 @@ public class EnrollmentService {
         this.studentMapper = studentMapper;
         this.classInfoMapper = classInfoMapper;
         this.majorMapper = majorMapper;
+        this.gradeMapper = gradeMapper;
     }
 
     @Transactional
@@ -120,6 +125,7 @@ public class EnrollmentService {
             existing.setIsRetake(isRetake);
             existing.setSelectedAt(LocalDateTime.now());
             enrollmentMapper.updateById(existing);
+            ensureDraftGrade(existing.getId());
             return existing;
         }
         Enrollment enrollment = new Enrollment();
@@ -138,6 +144,7 @@ public class EnrollmentService {
             }
             throw new BizException("容量已满");
         }
+        ensureDraftGrade(enrollment.getId());
         return enrollment;
     }
 
@@ -164,6 +171,8 @@ public class EnrollmentService {
         }
         enrollment.setStatus("WITHDRAWN");
         enrollmentMapper.updateById(enrollment);
+        // 退选仅允许无成绩或 DRAFT（上方已校验），删除随选课创建的草稿成绩，复活时再补建
+        gradeMapper.delete(new QueryWrapper<Grade>().eq("enrollment_id", enrollment.getId()));
     }
 
     public List<EnrollmentView> myEnrollments(Long studentId) {
@@ -238,6 +247,18 @@ public class EnrollmentService {
         wrapper.orderByDesc("id");
         Page<Enrollment> result = enrollmentMapper.selectPage(new Page<>(page, size), wrapper);
         return PageResult.of(toViews(result.getRecords()), result.getTotal(), page, size);
+    }
+
+    /** 成绩随选课自动创建：插入/复活后确保存在 DRAFT 成绩；已有成绩保留原样（不覆盖已录分数）。 */
+    private void ensureDraftGrade(Long enrollmentId) {
+        Grade existing = gradeMapper.selectOne(new QueryWrapper<Grade>().eq("enrollment_id", enrollmentId));
+        if (existing != null) {
+            return;
+        }
+        Grade grade = new Grade();
+        grade.setEnrollmentId(enrollmentId);
+        grade.setStatus("DRAFT");
+        gradeMapper.insert(grade);
     }
 
     private Enrollment findExisting(Long studentId, Long teachingClassId) {
