@@ -81,7 +81,7 @@ public class EnrollmentService {
         }
         // ① 选课时间窗口（当前学期且窗口已配置、当前时刻在窗口内）
         checkWindow(semesterMapper.selectById(tc.getSemesterId()));
-        // ② 容量：count 预判，并发插入由 UNIQUE 兜底
+        // ② 容量：count 预判（select() 首句 selectByIdForUpdate 行锁已串行化同班并发，count 准确；UNIQUE 仅兜底同生重复）
         long selectedCount = enrollmentMapper.selectCount(new QueryWrapper<Enrollment>()
                 .eq("teaching_class_id", tc.getId()).eq("status", "SELECTED"));
         if (tc.getCapacity() != null && selectedCount >= tc.getCapacity()) {
