@@ -10,8 +10,12 @@ import Students from '@/views/admin/Students.vue'
 import Teachers from '@/views/admin/Teachers.vue'
 import Courses from '@/views/admin/Courses.vue'
 import Semesters from '@/views/admin/Semesters.vue'
+import TeachingClasses from '@/views/admin/TeachingClasses.vue'
+import Enrollments from '@/views/admin/Enrollments.vue'
 import TeacherHome from '@/views/teacher/TeacherHome.vue'
 import StudentHome from '@/views/student/StudentHome.vue'
+import SelectionCenter from '@/views/student/SelectionCenter.vue'
+import MySchedule from '@/views/student/MySchedule.vue'
 import Forbidden403 from '@/views/error/Forbidden403.vue'
 import NotFound404 from '@/views/error/NotFound404.vue'
 import { pinia } from '@/stores'
@@ -95,6 +99,19 @@ const routes: RouteRecordRaw[] = [
         component: Semesters,
         meta: { roles: ['ADMIN'], title: '学期管理', icon: 'Calendar' },
       },
+      // 选课业务（Task7）：开课管理 / 选课结果（ADMIN）
+      {
+        path: 'admin/teaching-classes',
+        name: 'AdminTeachingClasses',
+        component: TeachingClasses,
+        meta: { roles: ['ADMIN'], title: '开课管理', icon: 'Reading' },
+      },
+      {
+        path: 'admin/enrollments',
+        name: 'AdminEnrollments',
+        component: Enrollments,
+        meta: { roles: ['ADMIN'], title: '选课结果', icon: 'List' },
+      },
       {
         path: 'teacher',
         name: 'TeacherHome',
@@ -106,6 +123,19 @@ const routes: RouteRecordRaw[] = [
         name: 'StudentHome',
         component: StudentHome,
         meta: { roles: ['STUDENT'], title: '首页', icon: 'HomeFilled' },
+      },
+      // 学生选课（Task7）：选课中心 / 我的课表（STUDENT）
+      {
+        path: 'student/selection',
+        name: 'StudentSelection',
+        component: SelectionCenter,
+        meta: { roles: ['STUDENT'], title: '选课中心', icon: 'ShoppingCart' },
+      },
+      {
+        path: 'student/schedule',
+        name: 'StudentSchedule',
+        component: MySchedule,
+        meta: { roles: ['STUDENT'], title: '我的课表', icon: 'Grid' },
       },
       { path: '403', name: 'Forbidden', component: Forbidden403, meta: { title: '无权限' } },
       { path: '404', name: 'NotFound', component: NotFound404, meta: { title: '页面不存在' } },
