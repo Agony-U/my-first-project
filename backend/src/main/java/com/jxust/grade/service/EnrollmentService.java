@@ -131,7 +131,8 @@ public class EnrollmentService {
         try {
             enrollmentMapper.insert(enrollment);
         } catch (DuplicateKeyException ex) {
-            // 并发兜底：唯一约束命中后重查——已有记录→重复；否则视为并发满员
+            // 唯一约束命中=同一学生并发重复选；重查已有记录→重复。
+            // 查不到记录时（RR 快照读滞后于并发插入）统一拒绝并回滚，并非真正的容量并发守卫（容量靠 count 预检，严格容量需对 teaching_class 行加 FOR UPDATE）。
             if (findExisting(studentId, tc.getId()) != null) {
                 throw new BizException("已选过该教学班");
             }

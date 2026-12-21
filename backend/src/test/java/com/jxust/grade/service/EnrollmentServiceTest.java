@@ -552,4 +552,30 @@ class EnrollmentServiceTest {
         assertThat(wrapper.getSqlSegment()).contains("teaching_class_id");
         assertThat(wrapper.getParamNameValuePairs().containsValue(10L)).isTrue();
     }
+
+    @Test
+    void crossSemesterOverlapDoesNotConflict() {
+        // 仅同学期判冲突：另一学期同天同节次重叠不应阻止选课（reviewer Minor-3 补覆盖）
+        TeachingClass other = teachingClass(20L, 1L, 1, 1, 2, 30);
+        other.setSemesterId(2L);
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(enrollment(50L, 4L, 20L, "SELECTED")));
+        when(teachingClassMapper.selectBatchIds(any())).thenReturn(List.of(other));
+        Enrollment result = enrollmentService.select(4L, 10L);
+        assertThat(result.getTeachingClassId()).isEqualTo(10L);
+        verify(enrollmentMapper).insert(any(Enrollment.class));
+    }
+
+    @Test
+    void majorCourseWithBrokenDeptChainRejected() {
+        // 归属链路缺失（专业未挂学院）→ 专业课拒绝（reviewer Minor-3 补覆盖）
+        when(courseMapper.selectById(1L)).thenReturn(course(1L, "MAJOR_REQUIRED", 4L));
+        stubStudentDept4();
+        Major major = new Major();
+        major.setId(4L);
+        major.setDepartmentId(null);
+        when(majorMapper.selectById(4L)).thenReturn(major);
+        assertThatThrownBy(() -> enrollmentService.select(4L, 10L))
+                .isInstanceOf(BizException.class).hasMessage("该课程仅限开课学院学生选修");
+        verify(enrollmentMapper, never()).insert(any(Enrollment.class));
+    }
 }

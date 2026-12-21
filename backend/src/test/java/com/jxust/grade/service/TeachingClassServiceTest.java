@@ -141,6 +141,14 @@ class TeachingClassServiceTest {
     }
 
     @Test
+    void createNegativeCapacityThrows() {
+        // 负容量同样拒绝（reviewer Minor-3 补覆盖）
+        assertThatThrownBy(() -> teachingClassService.create(form(-5, 1, 1, 2)))
+                .isInstanceOf(BizException.class).hasMessage("容量必须大于0");
+        verify(teachingClassMapper, never()).insert(any(TeachingClass.class));
+    }
+
+    @Test
     void createDayOutOfRangeThrows() {
         assertThatThrownBy(() -> teachingClassService.create(form(30, 0, 1, 2)))
                 .isInstanceOf(BizException.class).hasMessage("星期几必须在1到7之间");
