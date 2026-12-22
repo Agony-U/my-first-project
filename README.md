@@ -32,6 +32,7 @@ docker compose up -d --build
 - 等待后端就绪（约 10–20 秒）后访问 **http://localhost** 。
 - 数据库映射本机 3308（避开本机已有 MySQL），后端 8080，前端 80。
 - 停止：`docker compose down`；如需重新初始化数据：`docker compose down -v` 后再 `up`。
+- 已实测（2026-12-23）：`docker compose up -d --build` 后 3 个容器均 Up（db healthy），经 http://localhost 登录管理员/学生均正常，仪表盘统计数据正确。
 
 ### 方式二：本地开发
 
@@ -88,7 +89,7 @@ npm run dev
 ├── backend/            # Spring Boot 后端（Maven）
 │   ├── src/main/java/com/jxust/grade/   # controller/service/mapper/entity/dto/security/config
 │   ├── src/main/resources/application.yml
-│   ├── src/test/java/                   # 222 单元 + 集成测试
+│   ├── src/test/java/                   # 250 单元 + 集成测试
 │   ├── Dockerfile
 │   └── pom.xml
 ├── frontend/           # Vue 3 前端（Vite + TS）
@@ -110,7 +111,7 @@ npm run dev
 
 ```bash
 cd backend
-mvn test          # 222 测试（成绩计算/选课规则/并发/权限隔离/统计/导出/端到端集成）
+mvn test          # 250 测试（成绩计算/选课规则/并发/权限隔离/统计/导出/端到端集成）
 ```
 
 前端类型检查与构建：`cd frontend && npm run build`（vue-tsc + vite build）。
@@ -121,6 +122,10 @@ mvn test          # 222 测试（成绩计算/选课规则/并发/权限隔离/�
 - 数据库建表语句 `sql/schema.sql` 与测试数据 `sql/data.sql`。
 - 设计报告（Word，见 `docs/`）。
 - AI 使用说明与对话记录（见 `docs/AI使用说明.md`、`docs/对话记录.md`）。
+
+## 仓库
+
+GitHub：https://github.com/Agony-U/my-first-project （当前为 Private 仓库，交前请改为 Public 或添加协作者）
 
 ## 许可
 
