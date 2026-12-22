@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Refresh } from '@element-plus/icons-vue'
 import { page as gradePage, saveDraft, submit, makeup } from '@/api/grade'
@@ -39,6 +39,24 @@ function toRow(v: GradeView): GradeRow {
   return { ...v, editUsual: v.usualScore, editExperiment: v.experimentScore, editFinal: v.finalScore, acting: false }
 }
 
+// 成绩表必须取齐整个教学班：后端单页上限 100，超过 100 人的班级不能只看首页（否则第 101 人起无法录入/提交）。
+// 后端按 id 倒序稳定排序，逐页累加到 total 或不足一页即停。
+const GRADE_PAGE_SIZE = 100
+async function fetchClassGrades(tcId: number): Promise<GradeView[]> {
+  const all: GradeView[] = []
+  let pageNo = 1
+  while (true) {
+    const data = await gradePage({ page: pageNo, size: GRADE_PAGE_SIZE, teachingClassId: tcId })
+    all.push(...data.records)
+    // 不足一页必是最后一页；records 为空也停，避免数据变化时死循环
+    if (data.records.length === 0 || data.records.length < GRADE_PAGE_SIZE || all.length >= data.total) {
+      break
+    }
+    pageNo++
+  }
+  return all
+}
+
 async function load() {
   const tcId = teachingClassId.value
   if (tcId == null) return
@@ -47,12 +65,12 @@ async function load() {
   try {
     // 核心成绩表与参考数据（教学班/课程权重）独立加载：参考端点失败不清空成绩表（去掉全有全无放大器）
     const [gradeRes, classRes, courseRes] = await Promise.allSettled([
-      gradePage({ page: 1, size: 100, teachingClassId: tcId }),
+      fetchClassGrades(tcId),
       myClassesApi(),
       courseList({ page: 1, size: 100 }),
     ])
     if (seq !== reqSeq) return
-    if (gradeRes.status === 'fulfilled') rows.value = gradeRes.value.records.map(toRow)
+    if (gradeRes.status === 'fulfilled') rows.value = gradeRes.value.map(toRow)
     if (classRes.status === 'fulfilled') classInfo.value = classRes.value.find((c) => c.id === tcId) ?? null
     const courseId = classInfo.value?.courseId ?? rows.value[0]?.courseId ?? null
     if (courseRes.status === 'fulfilled') course.value = courseRes.value.records.find((c) => c.id === courseId) ?? null
@@ -82,13 +100,13 @@ function gradeStatusTag(s: GradeStatus): 'info' | 'warning' | 'success' {
 
 // 权重 0 列禁用免填；课程权重未取到前也禁用，避免误录
 function usualDisabled(row: GradeRow): boolean {
-  return !isDraft(row) || course.value == null || usualWeight.value === 0
+  return loading.value || writeInProgress() || !isDraft(row) || course.value == null || usualWeight.value === 0
 }
 function experimentDisabled(row: GradeRow): boolean {
-  return !isDraft(row) || course.value == null || experimentWeight.value === 0
+  return loading.value || writeInProgress() || !isDraft(row) || course.value == null || experimentWeight.value === 0
 }
 function finalDisabled(row: GradeRow): boolean {
-  return !isDraft(row) || course.value == null || finalWeight.value === 0
+  return loading.value || writeInProgress() || !isDraft(row) || course.value == null || finalWeight.value === 0
 }
 
 /**
@@ -145,7 +163,6 @@ function mergeGrade(row: GradeRow, g: Grade) {
   row.editUsual = g.usualScore
   row.editExperiment = g.experimentScore
   row.editFinal = g.finalScore
-  row.acting = false
 }
 
 // 补考后 effectiveTotal/effectivePoint 是 GradeView 的计算字段（Grade 实体不含）：
@@ -154,8 +171,10 @@ async function refreshRow(rowId: number) {
   const tcId = teachingClassId.value
   if (tcId == null) return
   try {
-    const data = await gradePage({ page: 1, size: 100, teachingClassId: tcId })
-    const fresh = data.records.find((r) => r.id === rowId)
+    const all = await fetchClassGrades(tcId)
+    // 若请求期间已切换教学班，不把旧班数据写回新班
+    if (teachingClassId.value !== tcId) return
+    const fresh = all.find((r) => r.id === rowId)
     const row = rows.value.find((r) => r.id === rowId)
     if (fresh && row) {
       Object.assign(row, fresh)
@@ -169,14 +188,16 @@ async function refreshRow(rowId: number) {
 }
 
 async function saveRow(row: GradeRow) {
+  if (writeInProgress() || loading.value) return
   row.acting = true
   try {
     const g = await saveDraft(row.id, scoreDto(row))
     mergeGrade(row, g)
     ElMessage.success(`「${row.studentName ?? row.studentNo}」草稿已保存`)
   } catch {
-    row.acting = false
     // 拦截器已提示
+  } finally {
+    row.acting = false
   }
 }
 
@@ -184,8 +205,71 @@ async function saveRow(row: GradeRow) {
 function isDirty(row: GradeRow): boolean {
   return row.editUsual !== row.usualScore || row.editExperiment !== row.experimentScore || row.editFinal !== row.finalScore
 }
+const dirtyRows = computed(() => rows.value.filter(isDirty))
+
+// 离开/刷新/切换教学班前确认：避免未保存的编辑静默丢失
+async function confirmDiscard(actionLabel: string): Promise<boolean> {
+  const count = dirtyRows.value.length
+  if (count === 0) return true
+  try {
+    await ElMessageBox.confirm(
+      `当前有 ${count} 条成绩已修改但尚未保存，${actionLabel}将丢弃这些修改。是否继续？`,
+      '有未保存的修改',
+      { type: 'warning', confirmButtonText: '放弃修改并继续', cancelButtonText: '继续编辑' },
+    )
+    return true
+  } catch {
+    return false // 取消或关闭弹窗：留在本页继续编辑
+  }
+}
+
+const savingAll = ref(false)
+
+/** 逐行保存当前所有已修改的草稿（不提交），逐条汇总成功/失败。 */
+async function saveAllDirty() {
+  if (writeInProgress() || loading.value) return
+  const dirty = dirtyRows.value.filter(isDraft)
+  if (dirty.length === 0) {
+    ElMessage.info('没有需要保存的草稿修改')
+    return
+  }
+  savingAll.value = true
+  let ok = 0
+  let fail = 0
+  try {
+    for (const row of dirty) {
+      row.acting = true
+      try {
+        const g = await saveDraft(row.id, scoreDto(row))
+        mergeGrade(row, g)
+        ok++
+      } catch {
+        fail++
+      } finally {
+        row.acting = false
+      }
+    }
+  } finally {
+    savingAll.value = false
+  }
+  if (fail > 0) {
+    ElMessage.warning(`保存完成：成功 ${ok} 条，失败 ${fail} 条；失败行仍保留修改，可重试`)
+  } else {
+    ElMessage.success(`已保存 ${ok} 条草稿修改`)
+  }
+}
+
+async function reloadGrades() {
+  if (writeInProgress()) {
+    ElMessage.warning('成绩正在保存或提交中，请等待操作完成后再刷新')
+    return
+  }
+  if (!(await confirmDiscard('刷新成绩表'))) return
+  await load()
+}
 
 async function submitRow(row: GradeRow) {
+  if (writeInProgress() || loading.value) return
   const missing = missingRequired(row)
   if (missing.length > 0) {
     ElMessage.warning(`「${row.studentName ?? row.studentNo}」的${missing.join('、')}成绩未录入，无法提交`)
@@ -202,8 +286,9 @@ async function submitRow(row: GradeRow) {
     mergeGrade(row, g)
     ElMessage.success(`「${row.studentName ?? row.studentNo}」已提交，等待教务审核`)
   } catch {
-    row.acting = false
     // 拦截器已提示
+  } finally {
+    row.acting = false
   }
 }
 
@@ -212,6 +297,7 @@ const draftRows = computed(() => rows.value.filter(isDraft))
 const batchSubmitting = ref(false)
 
 async function batchSubmit() {
+  if (writeInProgress() || loading.value) return
   const complete = draftRows.value.filter((r) => missingRequired(r).length === 0)
   if (complete.length === 0) {
     ElMessage.warning('没有可提交的草稿成绩（需先录全权重>0 的分数项）')
@@ -227,27 +313,34 @@ async function batchSubmit() {
   } catch {
     return
   }
+  if (writeInProgress() || loading.value) return
   batchSubmitting.value = true
   let ok = 0
   let fail = 0
-  for (const row of complete) {
-    row.acting = true
-    try {
-      // 先存后提：与单行提交一致，脏行先保存缓冲再提交
-      if (isDirty(row)) {
-        const saved = await saveDraft(row.id, scoreDto(row))
-        mergeGrade(row, saved)
+  try {
+    for (const row of complete) {
+      row.acting = true
+      try {
+        // 先存后提：与单行提交一致，脏行先保存缓冲再提交
+        if (isDirty(row)) {
+          const saved = await saveDraft(row.id, scoreDto(row))
+          mergeGrade(row, saved)
+        }
+        const g = await submit(row.id)
+        mergeGrade(row, g)
+        ok++
+      } catch {
+        fail++
+      } finally {
+        row.acting = false
       }
-      const g = await submit(row.id)
-      mergeGrade(row, g)
-      ok++
-    } catch {
-      row.acting = false
-      fail++
     }
+  } finally {
+    batchSubmitting.value = false
   }
-  batchSubmitting.value = false
-  ElMessage.success(`批量提交完成：成功 ${ok} 条${fail > 0 ? `，失败 ${fail} 条` : ''}`)
+  const message = `批量提交完成：成功 ${ok} 条${fail > 0 ? `，失败 ${fail} 条` : ''}${skipped > 0 ? `，跳过 ${skipped} 条未录全的草稿` : ''}`
+  if (fail > 0) ElMessage.warning(message)
+  else ElMessage.success(message)
 }
 
 // 补考对话框：仅 PUBLISHED 且原始总分<60 可录入
@@ -261,6 +354,7 @@ function canMakeup(row: GradeRow): boolean {
 }
 
 function openMakeup(row: GradeRow) {
+  if (writeInProgress() || loading.value) return
   makeupRow.value = row
   makeupScore.value = row.makeupScore
   makeupVisible.value = true
@@ -268,7 +362,7 @@ function openMakeup(row: GradeRow) {
 
 async function confirmMakeup() {
   const row = makeupRow.value
-  if (!row) return
+  if (!row || writeInProgress() || loading.value) return
   if (makeupScore.value == null) {
     ElMessage.warning('请输入补考成绩')
     return
@@ -278,7 +372,7 @@ async function confirmMakeup() {
     const g = await makeup(row.id, { makeupScore: makeupScore.value })
     mergeGrade(row, g)
     makeupVisible.value = false
-    void refreshRow(row.id)
+    await refreshRow(row.id)
     ElMessage.success(g.isMakeupPassed === 1 ? '补考成绩已录入，补考通过（有效总分按 60 计）' : '补考成绩已录入，未达及格线')
   } catch {
     // 拦截器已提示
@@ -290,6 +384,48 @@ async function confirmMakeup() {
 function backToClasses() {
   void router.push('/teacher/my-classes')
 }
+
+// 写入进行中时禁止刷新/切换/离开，避免半途操作与路由切换交错
+function writeInProgress(): boolean {
+  return savingAll.value || batchSubmitting.value || makeupSubmitting.value || rows.value.some((r) => r.acting)
+}
+
+function beforeUnloadHandler(event: BeforeUnloadEvent) {
+  if (dirtyRows.value.length === 0 && !writeInProgress()) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+onMounted(() => window.addEventListener('beforeunload', beforeUnloadHandler))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnloadHandler))
+
+onBeforeRouteLeave(() => {
+  if (writeInProgress()) {
+    ElMessage.warning('成绩正在保存或提交中，请等待操作完成后再离开')
+    return false
+  }
+  return confirmDiscard('离开本页')
+})
+
+onBeforeRouteUpdate((to, from) => {
+  if (to.query.teachingClassId === from.query.teachingClassId) return true
+  if (writeInProgress()) {
+    ElMessage.warning('成绩正在保存或提交中，请等待操作完成后再切换教学班')
+    return false
+  }
+  return confirmDiscard('切换教学班')
+})
+
+watch(teachingClassId, (tcId) => {
+  // 旧班 query 被替换后立即清场，不能在新 query 下仍显示或误编旧班成绩；确认已由 onBeforeRouteUpdate 完成
+  reqSeq++
+  rows.value = []
+  classInfo.value = null
+  course.value = null
+  loading.value = false
+  makeupVisible.value = false
+  makeupRow.value = null
+  if (tcId != null) void load()
+})
 </script>
 
 <template>
@@ -305,13 +441,28 @@ function backToClasses() {
           </span>
         </div>
         <div class="header-actions">
+          <span v-if="rows.length > 0 && !loading" class="row-count">本班 {{ rows.length }} 人</span>
+          <el-button
+            v-if="dirtyRows.length > 0 && !loading"
+            type="warning"
+            plain
+            :loading="savingAll"
+            :disabled="writeInProgress() || loading"
+            @click="saveAllDirty"
+          >保存全部修改（{{ dirtyRows.length }}）</el-button>
           <el-button
             v-if="draftRows.length > 0"
             type="primary"
             :loading="batchSubmitting"
+            :disabled="writeInProgress() || loading"
             @click="batchSubmit"
           >批量提交</el-button>
-          <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
+          <el-button
+            :icon="Refresh"
+            :loading="loading"
+            :disabled="writeInProgress() || loading"
+            @click="reloadGrades"
+          >刷新</el-button>
         </div>
       </div>
 
@@ -328,6 +479,15 @@ function backToClasses() {
         </el-tag>
         <span class="weight-tip">总分 = Σ(分数×权重)/100，保留 1 位小数；草稿行「总分」列为即时预览</span>
       </div>
+
+      <el-alert
+        v-if="dirtyRows.length > 0 && !loading"
+        class="dirty-alert"
+        type="warning"
+        :closable="false"
+        show-icon
+        :title="`有 ${dirtyRows.length} 条成绩已修改但尚未保存；可点「保存全部修改」或逐行保存。刷新、切换教学班或离开本页前会提醒确认。`"
+      />
 
       <el-table v-loading="loading" :data="rows" row-key="id" border stripe>
         <el-table-column prop="studentNo" label="学号" width="115" />
@@ -422,10 +582,10 @@ function backToClasses() {
         <el-table-column label="操作" width="170" fixed="right">
           <template #default="{ row }">
             <template v-if="row.status === 'DRAFT'">
-              <el-button type="primary" link :loading="row.acting" @click="saveRow(row)">保存草稿</el-button>
-              <el-button type="success" link :loading="row.acting" @click="submitRow(row)">提交</el-button>
+              <el-button type="primary" link :loading="row.acting" :disabled="writeInProgress() || loading" @click="saveRow(row)">保存草稿</el-button>
+              <el-button type="success" link :loading="row.acting" :disabled="writeInProgress() || loading" @click="submitRow(row)">提交</el-button>
             </template>
-            <el-button v-else-if="canMakeup(row)" type="warning" link @click="openMakeup(row)">
+            <el-button v-else-if="canMakeup(row)" type="warning" link :disabled="writeInProgress() || loading" @click="openMakeup(row)">
               {{ row.makeupScore == null ? '补考' : '修改补考' }}
             </el-button>
             <span v-else-if="row.status === 'SUBMITTED'" class="muted">待教务审核</span>
@@ -437,7 +597,14 @@ function backToClasses() {
         </template>
       </el-table>
 
-      <el-dialog v-model="makeupVisible" title="录入补考成绩" width="440px" :close-on-click-modal="false">
+      <el-dialog
+        v-model="makeupVisible"
+        title="录入补考成绩"
+        width="440px"
+        :close-on-click-modal="false"
+        :close-on-press-escape="!makeupSubmitting"
+        :show-close="!makeupSubmitting"
+      >
         <template v-if="makeupRow">
           <el-descriptions :column="1" border size="small" class="makeup-info">
             <el-descriptions-item label="学生">{{ makeupRow.studentNo }} {{ makeupRow.studentName }}</el-descriptions-item>
@@ -452,6 +619,7 @@ function backToClasses() {
                 :max="100"
                 :step="0.5"
                 :precision="1"
+                :disabled="makeupSubmitting"
                 placeholder="0-100"
                 controls-position="right"
                 class="score-input"
@@ -466,7 +634,7 @@ function backToClasses() {
           />
         </template>
         <template #footer>
-          <el-button @click="makeupVisible = false">取消</el-button>
+          <el-button :disabled="makeupSubmitting" @click="makeupVisible = false">取消</el-button>
           <el-button type="primary" :loading="makeupSubmitting" @click="confirmMakeup">确定</el-button>
         </template>
       </el-dialog>
@@ -508,6 +676,19 @@ function backToClasses() {
   margin-left: auto;
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.row-count {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+.dirty-alert {
+  margin-bottom: 12px;
 }
 
 .weight-bar {

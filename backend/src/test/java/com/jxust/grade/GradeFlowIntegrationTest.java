@@ -227,8 +227,22 @@ class GradeFlowIntegrationTest {
             assertThat((String) JsonPath.read(rejectBody, "$.data.status")).isEqualTo("REJECTED");
             assertThat((String) JsonPath.read(rejectBody, "$.data.reply")).isEqualTo("评分无误");
 
-            // @Log 真实 AOP：审核×3 + 直接改分×1 + 教师处理×2 + 教务处理×1 = 7 条操作日志
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_operation_log WHERE id > " + logBefore, Long.class)).isEqualTo(7L);
+            // @Log 真实 AOP：覆盖选课、成绩录入/提交/审核/改分/补考与异议处理；失败或越权请求不留成功操作日志
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_operation_log WHERE id > " + logBefore, Long.class)).isEqualTo(18L);
+            List<Map<String, Object>> actionCounts = jdbc.queryForList(
+                    "SELECT action, COUNT(*) AS cnt FROM sys_operation_log WHERE id > " + logBefore + " GROUP BY action");
+            assertThat(actionCounts)
+                    .extracting(row -> row.get("action") + "=" + ((Number) row.get("cnt")).longValue())
+                    .containsExactlyInAnyOrder(
+                            "学生选课=2",
+                            "保存成绩草稿=3",
+                            "提交成绩=3",
+                            "审核成绩=3",
+                            "修改已发布成绩=1",
+                            "录入补考成绩=1",
+                            "学生提出异议=2",
+                            "教师处理异议=2",
+                            "教务处理异议=1");
             Map<String, Object> opLog = jdbc.queryForMap("SELECT module, action, operator_id, ip, detail FROM sys_operation_log WHERE id > " + logBefore + " AND action='审核成绩' LIMIT 1");
             assertThat(opLog.get("module")).isEqualTo("成绩管理");
             assertThat(((Number) opLog.get("operator_id")).longValue()).isEqualTo(adminUserId);

@@ -34,6 +34,7 @@ public class AppealController {
     }
 
     @PostMapping
+    @Log(module = "成绩异议", action = "学生提出异议")
     @PreAuthorize("hasRole('STUDENT')")
     public Result<GradeAppeal> create(@AuthenticationPrincipal LoginUser user,
                                       @Valid @RequestBody AppealRequest request) {

@@ -73,7 +73,7 @@ public class GradeService {
     /** 教师录入草稿：仅本人教学班 + 仅 DRAFT；权重0项归一为 null；未录全时 total/point 为 null。 */
     @Transactional
     public Grade saveDraft(Long teacherUserId, Long gradeId, ScoreInput input) {
-        GradeContext ctx = loadContext(gradeId);
+        GradeContext ctx = loadContextForUpdate(gradeId);
         requireTeacherOwns(teacherUserId, ctx.teachingClass());
         Grade grade = ctx.grade();
         if (!DRAFT.equals(grade.getStatus())) {
@@ -94,7 +94,7 @@ public class GradeService {
     /** 教师提交：权重>0 项必须齐全且在 0..100；DRAFT→SUBMITTED，清空上次驳回理由。 */
     @Transactional
     public Grade submit(Long teacherUserId, Long gradeId) {
-        GradeContext ctx = loadContext(gradeId);
+        GradeContext ctx = loadContextForUpdate(gradeId);
         requireTeacherOwns(teacherUserId, ctx.teachingClass());
         Grade grade = ctx.grade();
         if (!DRAFT.equals(grade.getStatus())) {
@@ -117,7 +117,7 @@ public class GradeService {
     @Transactional
     public Grade review(Long adminUserId, Long gradeId, boolean approved, String rejectReason) {
         requireAdmin(adminUserId);
-        Grade grade = requireGrade(gradeId);
+        Grade grade = requireGradeForUpdate(gradeId);
         if (!SUBMITTED.equals(grade.getStatus())) {
             throw new BizException("仅已提交状态可审核");
         }
@@ -141,7 +141,7 @@ public class GradeService {
     @Transactional
     public Grade changePublished(Long adminUserId, Long gradeId, ScoreInput input, String reason) {
         requireAdmin(adminUserId);
-        GradeContext ctx = loadContext(gradeId);
+        GradeContext ctx = loadContextForUpdate(gradeId);
         Grade grade = ctx.grade();
         if (!PUBLISHED.equals(grade.getStatus())) {
             throw new BizException("仅已发布成绩可改分");
@@ -176,7 +176,7 @@ public class GradeService {
     /** 教师录补考：仅本人班 + 仅 PUBLISHED + 总评<60 才有资格；不变式 makeup_score>=60 ⟺ is_makeup_passed=1 同时回填。 */
     @Transactional
     public Grade enterMakeup(Long teacherUserId, Long gradeId, BigDecimal makeupScore) {
-        GradeContext ctx = loadContext(gradeId);
+        GradeContext ctx = loadContextForUpdate(gradeId);
         requireTeacherOwns(teacherUserId, ctx.teachingClass());
         Grade grade = ctx.grade();
         if (!PUBLISHED.equals(grade.getStatus())) {
@@ -286,6 +286,23 @@ public class GradeService {
             throw new BizException("成绩不存在");
         }
         return grade;
+    }
+
+    /** 写路径入口：在事务内锁定成绩行，后续状态判断与写入不会被并发请求穿插。 */
+    private Grade requireGradeForUpdate(Long gradeId) {
+        Grade grade = gradeMapper.selectByIdForUpdate(gradeId);
+        if (grade == null) {
+            throw new BizException("成绩不存在");
+        }
+        return grade;
+    }
+
+    private GradeContext loadContextForUpdate(Long gradeId) {
+        Grade grade = requireGradeForUpdate(gradeId);
+        Enrollment enrollment = enrollmentMapper.selectById(grade.getEnrollmentId());
+        TeachingClass teachingClass = teachingClassMapper.selectById(enrollment.getTeachingClassId());
+        Course course = courseMapper.selectById(teachingClass.getCourseId());
+        return new GradeContext(grade, enrollment, teachingClass, course);
     }
 
     private GradeContext loadContext(Long gradeId) {

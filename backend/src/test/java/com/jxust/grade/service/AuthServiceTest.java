@@ -104,4 +104,24 @@ class AuthServiceTest {
         verify(userMapper).updateById(captor.capture());
         assertThat(encoder.matches("new-pass-123", captor.getValue().getPassword())).isTrue();
     }
+
+    @Test
+    void resetPasswordUnknownUserThrows() {
+        when(userMapper.selectById(404L)).thenReturn(null);
+        assertThatThrownBy(() -> authService.resetPassword(404L))
+                .isInstanceOf(BizException.class)
+                .hasMessage("用户不存在");
+        verify(userMapper, never()).updateById(any(SysUser.class));
+    }
+
+    @Test
+    void resetPasswordStoresDefaultPasswordAsBcrypt() {
+        SysUser user = user("2023010101", "forgotten-pass", "STUDENT", 1);
+        when(userMapper.selectById(7L)).thenReturn(user);
+        authService.resetPassword(7L);
+        ArgumentCaptor<SysUser> captor = ArgumentCaptor.forClass(SysUser.class);
+        verify(userMapper).updateById(captor.capture());
+        assertThat(encoder.matches("123456", captor.getValue().getPassword())).isTrue();
+        assertThat(encoder.matches("forgotten-pass", captor.getValue().getPassword())).isFalse();
+    }
 }

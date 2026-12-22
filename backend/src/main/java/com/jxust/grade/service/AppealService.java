@@ -107,7 +107,7 @@ public class AppealService {
     /** 教师处理：驳回→REJECTED（必填答复）；认可→记 teacher_opinion 仍 PENDING 转教务。教师无权改分。 */
     @Transactional
     public GradeAppeal teacherHandle(Long teacherUserId, Long appealId, boolean reject, String text) {
-        GradeAppeal appeal = requireAppeal(appealId);
+        GradeAppeal appeal = requireAppealForUpdate(appealId);
         requirePending(appeal);
         Teacher teacher = requireTeacher(teacherUserId);
         Grade grade = gradeMapper.selectById(appeal.getGradeId());
@@ -118,6 +118,9 @@ public class AppealService {
         TeachingClass tc = enrollment == null ? null : teachingClassMapper.selectById(enrollment.getTeachingClassId());
         if (tc == null || !teacher.getId().equals(tc.getTeacherId())) {
             throw new BizException(403, "无权处理他人教学班的异议");
+        }
+        if (appeal.getTeacherOpinion() != null && !appeal.getTeacherOpinion().isBlank()) {
+            throw new BizException("教师已认可并转教务，不能重复处理");
         }
         if (reject) {
             if (text == null || text.isBlank()) {
@@ -141,7 +144,7 @@ public class AppealService {
     @Transactional
     public GradeAppeal adminHandle(Long adminUserId, Long appealId, boolean accept, String reply, ScoreInput newScores) {
         requireAdmin(adminUserId);
-        GradeAppeal appeal = requireAppeal(appealId);
+        GradeAppeal appeal = requireAppealForUpdate(appealId);
         requirePending(appeal);
         if (accept) {
             if (newScores == null) {
@@ -230,7 +233,12 @@ public class AppealService {
             Course c = t == null ? null : courses.get(t.getCourseId());
             views.add(new AppealView(a.getId(), a.getGradeId(), a.getStudentId(),
                     s == null ? null : s.getStudentNo(), s == null ? null : s.getName(),
-                    c == null ? null : c.getName(), g == null ? null : g.getTotalScore(),
+                    c == null ? null : c.getId(), c == null ? null : c.getName(),
+                    g == null ? null : g.getTotalScore(),
+                    g == null ? null : g.getUsualScore(), g == null ? null : g.getExperimentScore(),
+                    g == null ? null : g.getFinalScore(),
+                    c == null ? null : c.getUsualWeight(), c == null ? null : c.getExperimentWeight(),
+                    c == null ? null : c.getFinalWeight(),
                     a.getReason(), a.getStatus(), a.getTeacherOpinion(), a.getReply(), a.getHandlerId(),
                     a.getCreatedAt(), a.getHandledAt()));
         }
@@ -241,8 +249,9 @@ public class AppealService {
         return list.stream().collect(Collectors.toMap(idGetter, Function.identity()));
     }
 
-    private GradeAppeal requireAppeal(Long appealId) {
-        GradeAppeal appeal = gradeAppealMapper.selectById(appealId);
+    /** 教师/教务处理都在事务内先锁异议行，确保 PENDING、转教务标记与最终状态检查是串行的。 */
+    private GradeAppeal requireAppealForUpdate(Long appealId) {
+        GradeAppeal appeal = gradeAppealMapper.selectByIdForUpdate(appealId);
         if (appeal == null) {
             throw new BizException("异议不存在");
         }

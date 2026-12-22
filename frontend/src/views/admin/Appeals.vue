@@ -6,8 +6,6 @@ import { page as appealPage, adminHandle } from '@/api/appeal'
 import type { AppealView } from '@/types/appeal'
 import { APPEAL_STATUS_LABELS, APPEAL_STATUS_TAG_TYPES } from '@/types/appeal'
 import type { AppealStatus } from '@/types/appeal'
-import { list as courseList } from '@/api/course'
-import type { Course } from '@/api/course'
 import { formatDateTime, formatScore } from '@/utils/format'
 
 const rows = ref<AppealView[]>([])
@@ -66,7 +64,6 @@ function appealStatusTag(s: AppealStatus): 'warning' | 'success' | 'danger' {
 // 认可并改分对话框：三分数 + 答复必填；后端先改分留痕再置 ACCEPTED
 const acceptVisible = ref(false)
 const acceptTarget = ref<AppealView | null>(null)
-const acceptCourse = ref<Course | null>(null)
 const acceptForm = ref<{
   usualScore: number | null
   experimentScore: number | null
@@ -75,48 +72,60 @@ const acceptForm = ref<{
 }>({ usualScore: null, experimentScore: null, finalScore: null, reply: '' })
 const accepting = ref(false)
 
-async function openAccept(row: AppealView) {
-  acceptTarget.value = row
-  acceptForm.value = { usualScore: null, experimentScore: null, finalScore: null, reply: '' }
-  acceptCourse.value = null
-  acceptVisible.value = true
-  // AppealView 无 courseId：按课程名匹配课程取权重（匹配不到则三项均可填，由后端校验）
-  try {
-    const data = await courseList({ page: 1, size: 100 })
-    acceptCourse.value = data.records.find((c) => c.name === row.courseName) ?? null
-  } catch {
-    // 拦截器已提示
+// 改分弹窗直接使用异议行自带的课程权重与当前分项：避免按课程名猜权重，也避免三项从空开始盲录
+function acceptWeights(): { usual: number; experiment: number; final: number } | null {
+  const row = acceptTarget.value
+  if (!row || row.usualWeight == null || row.experimentWeight == null || row.finalWeight == null) {
+    return null
   }
+  return { usual: row.usualWeight, experiment: row.experimentWeight, final: row.finalWeight }
+}
+
+function openAccept(row: AppealView) {
+  if (accepting.value || rejecting.value) return
+  acceptTarget.value = row
+  acceptForm.value = {
+    usualScore: row.usualScore,
+    experimentScore: row.experimentScore,
+    finalScore: row.finalScore,
+    reply: '',
+  }
+  acceptVisible.value = true
 }
 
 function acceptUsualDisabled(): boolean {
-  return acceptCourse.value?.usualWeight === 0
+  const w = acceptWeights()
+  return w === null || w.usual === 0
 }
 function acceptExperimentDisabled(): boolean {
-  return acceptCourse.value?.experimentWeight === 0
+  const w = acceptWeights()
+  return w === null || w.experiment === 0
 }
 function acceptFinalDisabled(): boolean {
-  return acceptCourse.value?.finalWeight === 0
+  const w = acceptWeights()
+  return w === null || w.final === 0
 }
 
 async function confirmAccept() {
   const row = acceptTarget.value
-  if (!row) return
+  if (!row || accepting.value || rejecting.value) return
   const reply = acceptForm.value.reply.trim()
   if (!reply) {
     ElMessage.warning('请填写处理答复')
     return
   }
-  const c = acceptCourse.value
-  if (c) {
-    const missing: string[] = []
-    if (c.usualWeight > 0 && acceptForm.value.usualScore == null) missing.push('平时')
-    if (c.experimentWeight > 0 && acceptForm.value.experimentScore == null) missing.push('实验')
-    if (c.finalWeight > 0 && acceptForm.value.finalScore == null) missing.push('期末')
-    if (missing.length > 0) {
-      ElMessage.warning(`${missing.join('、')}成绩不能为空（权重>0 必录）`)
-      return
-    }
+  const weights = acceptWeights()
+  if (!weights) {
+    ElMessage.warning('异议关联的课程权重信息不完整，无法校验新分数，请刷新后重试')
+    return
+  }
+  const missing: string[] = []
+  if (weights.usual > 0 && acceptForm.value.usualScore == null) missing.push('平时')
+  if (weights.experiment > 0 && acceptForm.value.experimentScore == null) missing.push('实验')
+  if (weights.final > 0 && acceptForm.value.finalScore == null) missing.push('期末')
+  if (missing.length > 0) {
+    ElMessage.warning(`${missing.join('、')}成绩不能为空（权重>0 必录）`)
+    return
   }
   accepting.value = true
   try {
@@ -127,7 +136,7 @@ async function confirmAccept() {
       experimentScore: acceptExperimentDisabled() ? null : acceptForm.value.experimentScore,
       finalScore: acceptFinalDisabled() ? null : acceptForm.value.finalScore,
     })
-    acceptVisible.value = false
+    if (acceptTarget.value?.id === row.id) acceptVisible.value = false
     ElMessage.success('已认可异议：成绩已按新分数修改并留痕')
     void load()
   } catch {
@@ -144,6 +153,7 @@ const rejectReply = ref('')
 const rejecting = ref(false)
 
 function openReject(row: AppealView) {
+  if (accepting.value || rejecting.value) return
   rejectTarget.value = row
   rejectReply.value = ''
   rejectVisible.value = true
@@ -151,7 +161,7 @@ function openReject(row: AppealView) {
 
 async function confirmReject() {
   const row = rejectTarget.value
-  if (!row) return
+  if (!row || accepting.value || rejecting.value) return
   const reply = rejectReply.value.trim()
   if (!reply) {
     ElMessage.warning('请填写处理答复')
@@ -160,7 +170,7 @@ async function confirmReject() {
   rejecting.value = true
   try {
     await adminHandle(row.id, { accept: false, reply })
-    rejectVisible.value = false
+    if (rejectTarget.value?.id === row.id) rejectVisible.value = false
     ElMessage.success('已驳回该异议')
     void load()
   } catch {
@@ -207,8 +217,8 @@ async function confirmReject() {
       <el-table-column label="操作" width="170" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 'PENDING'">
-            <el-button type="success" link @click="openAccept(row)">认可并改分</el-button>
-            <el-button type="danger" link @click="openReject(row)">驳回</el-button>
+            <el-button type="success" link :disabled="accepting || rejecting" @click="openAccept(row)">认可并改分</el-button>
+            <el-button type="danger" link :disabled="accepting || rejecting" @click="openReject(row)">驳回</el-button>
           </template>
           <span v-else class="muted">已处理</span>
         </template>
@@ -231,23 +241,43 @@ async function confirmReject() {
       />
     </div>
 
-    <el-dialog v-model="acceptVisible" title="认可异议并改分" width="520px" :close-on-click-modal="false">
+    <el-dialog
+      v-model="acceptVisible"
+      title="认可异议并改分"
+      width="520px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!accepting"
+      :show-close="!accepting"
+    >
       <template v-if="acceptTarget">
         <el-descriptions :column="1" border size="small" class="dialog-info">
           <el-descriptions-item label="学生">{{ acceptTarget.studentNo }} {{ acceptTarget.studentName }}</el-descriptions-item>
           <el-descriptions-item label="课程">{{ acceptTarget.courseName }}（当前总分 {{ formatScore(acceptTarget.totalScore) }}）</el-descriptions-item>
+          <el-descriptions-item label="当前分项">
+            平时 {{ formatScore(acceptTarget.usualScore) }}（{{ acceptTarget.usualWeight ?? '—' }}%） ·
+            实验 {{ formatScore(acceptTarget.experimentScore) }}（{{ acceptTarget.experimentWeight ?? '—' }}%） ·
+            期末 {{ formatScore(acceptTarget.finalScore) }}（{{ acceptTarget.finalWeight ?? '—' }}%）
+          </el-descriptions-item>
           <el-descriptions-item label="异议理由">{{ acceptTarget.reason }}</el-descriptions-item>
           <el-descriptions-item label="教师意见">{{ acceptTarget.teacherOpinion ?? '—' }}</el-descriptions-item>
         </el-descriptions>
         <el-alert
-          title="认可后将先按新分数修改成绩并逐字段留痕（理由=处理答复），再将异议置为已认可。"
+          v-if="!acceptWeights()"
+          title="该异议关联的课程或成绩信息不完整，无法校验课程权重，请刷新后重试。"
+          type="error"
+          :closable="false"
+          show-icon
+          class="dialog-alert"
+        />
+        <el-alert
+          title="下方已预填当前三个分项，请仅修改需调整的分数；权重为 0 的免填。认可后将按新分数改分并留痕（理由=处理答复），再将异议置为已认可。"
           type="warning"
           :closable="false"
           show-icon
           class="dialog-alert"
         />
-        <el-form label-width="90px">
-          <el-form-item label="平时成绩">
+        <el-form label-width="120px" :disabled="accepting">
+          <el-form-item :label="`平时成绩（${acceptTarget.usualWeight ?? '—'}%）`">
             <el-input-number
               v-model="acceptForm.usualScore"
               :min="0"
@@ -260,7 +290,7 @@ async function confirmReject() {
               class="score-input"
             />
           </el-form-item>
-          <el-form-item label="实验成绩">
+          <el-form-item :label="`实验成绩（${acceptTarget.experimentWeight ?? '—'}%）`">
             <el-input-number
               v-model="acceptForm.experimentScore"
               :min="0"
@@ -273,7 +303,7 @@ async function confirmReject() {
               class="score-input"
             />
           </el-form-item>
-          <el-form-item label="期末成绩">
+          <el-form-item :label="`期末成绩（${acceptTarget.finalWeight ?? '—'}%）`">
             <el-input-number
               v-model="acceptForm.finalScore"
               :min="0"
@@ -299,33 +329,40 @@ async function confirmReject() {
         </el-form>
       </template>
       <template #footer>
-        <el-button @click="acceptVisible = false">取消</el-button>
-        <el-button type="primary" :loading="accepting" @click="confirmAccept">认可并改分</el-button>
+        <el-button :disabled="accepting" @click="acceptVisible = false">取消</el-button>
+        <el-button type="primary" :loading="accepting" :disabled="!acceptWeights()" @click="confirmAccept">认可并改分</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="rejectVisible" title="驳回异议" width="480px" :close-on-click-modal="false">
+    <el-dialog
+      v-model="rejectVisible"
+      title="驳回异议"
+      width="480px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="!rejecting"
+      :show-close="!rejecting"
+    >
       <template v-if="rejectTarget">
         <el-descriptions :column="1" border size="small" class="dialog-info">
           <el-descriptions-item label="学生">{{ rejectTarget.studentNo }} {{ rejectTarget.studentName }}</el-descriptions-item>
           <el-descriptions-item label="课程">{{ rejectTarget.courseName }}（总分 {{ formatScore(rejectTarget.totalScore) }}）</el-descriptions-item>
           <el-descriptions-item label="异议理由">{{ rejectTarget.reason }}</el-descriptions-item>
         </el-descriptions>
-        <el-form label-width="90px">
+        <el-form label-width="90px" :disabled="rejecting">
           <el-form-item label="处理答复" required>
             <el-input
               v-model="rejectReply"
               type="textarea"
               :rows="3"
-              maxlength="500"
+              maxlength="255"
               show-word-limit
-              placeholder="请填写处理答复（必填，学生可见）"
+              placeholder="请填写处理答复（必填，≤255 字，学生可见）"
             />
           </el-form-item>
         </el-form>
       </template>
       <template #footer>
-        <el-button @click="rejectVisible = false">取消</el-button>
+        <el-button :disabled="rejecting" @click="rejectVisible = false">取消</el-button>
         <el-button type="danger" :loading="rejecting" @click="confirmReject">确定驳回</el-button>
       </template>
     </el-dialog>

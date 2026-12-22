@@ -216,6 +216,25 @@ class StatsServiceTest {
     }
 
     @Test
+    void ungradedStudentIsNotRankedOrListedInClassRanking() {
+        Student s6 = student(6,1,"S00","新入学未公布");
+        when(studentMapper.selectList(any())).thenReturn(List.of(
+                student(1,1,"S01","张三"), student(2,1,"S02","李四"),
+                student(3,1,"S03","王五"), student(4,3,"S04","赵六"),
+                student(5,2,"S05","钱七"), s6));
+        when(studentMapper.selectById(6L)).thenReturn(s6);
+
+        ClassStats stats = service.byClass(1L);
+        assertThat(stats.studentCount()).isEqualTo(4L);
+        assertThat(stats.ranking()).extracting(StudentRankItem::studentNo).containsExactly("S02","S01","S03");
+        assertThat(service.classRank(6L)).isNull();
+        assertThat(service.majorRank(6L)).isNull();
+        StudentMeStats me = service.studentMe(6L);
+        assertThat(me.classRank()).isNull();
+        assertThat(me.majorRank()).isNull();
+    }
+
+    @Test
     void studentMeGpaCreditsRanksTrend() {
         StudentMeStats s = service.studentMe(1L);
         assertThat(s).isNotNull();

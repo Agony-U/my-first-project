@@ -14,15 +14,22 @@ export const APPEAL_STATUS_TAG_TYPES: Record<AppealStatus, 'warning' | 'success'
   REJECTED: 'danger',
 }
 
-/** 与后端 dto.AppealView 逐字段对齐（注意：无 courseId，课程权重需按 courseName 匹配）。 */
+/** 与后端 dto.AppealView 逐字段对齐：含课程 id、当前三个分项与课程权重，供教务改分弹窗按原分预填（关联数据缺失时可为 null）。 */
 export interface AppealView {
   id: number
   gradeId: number
   studentId: number | null
   studentNo: string | null
   studentName: string | null
+  courseId: number | null
   courseName: string | null
   totalScore: number | null
+  usualScore: number | null
+  experimentScore: number | null
+  finalScore: number | null
+  usualWeight: number | null
+  experimentWeight: number | null
+  finalWeight: number | null
   reason: string
   status: AppealStatus
   teacherOpinion: string | null

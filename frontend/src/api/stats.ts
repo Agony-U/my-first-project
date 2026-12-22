@@ -69,7 +69,7 @@ export interface SemesterTrend {
   gpa: number
 }
 
-/** 与后端 dto.stats.StudentMeStats 逐字段对齐；classRank/majorRank 可能 null。 */
+/** 与后端 dto.stats.StudentMeStats 逐字段对齐；仅统计有已发布成绩的学生，暂无成绩时 classRank/majorRank 为 null。 */
 export interface StudentMeStats {
   gpa: number
   earnedCredits: number

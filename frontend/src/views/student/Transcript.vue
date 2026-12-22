@@ -100,7 +100,7 @@ const earnedCreditsText = computed(() => {
 })
 
 function rankText(rank: number | null | undefined): string {
-  return rank == null ? '待统计' : '第 ' + rank + ' 名'
+  return rank == null ? '暂无排名' : '第 ' + rank + ' 名'
 }
 const classRankText = computed(() => rankText(me.value?.classRank ?? myView.value?.classRank))
 const majorRankText = computed(() => rankText(me.value?.majorRank ?? myView.value?.majorRank))

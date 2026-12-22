@@ -199,7 +199,17 @@ async function doExport() {
             <el-descriptions :column="2" border size="small" class="summary">
               <el-descriptions-item label="班级">{{ classStats.className }}</el-descriptions-item>
               <el-descriptions-item label="班级人数">{{ classStats.studentCount }}</el-descriptions-item>
+              <el-descriptions-item label="参与排名">
+                {{ classStats.ranking.length }} / {{ classStats.studentCount }} 人
+              </el-descriptions-item>
             </el-descriptions>
+            <el-alert
+              class="ranking-tip"
+              type="info"
+              :closable="false"
+              show-icon
+              :title="`GPA 排名仅统计已有已发布成绩的学生：当前 ${classStats.ranking.length} / ${classStats.studentCount} 人参与；暂无成绩的学生不列名次，也不按 0 分占位。`"
+            />
             <el-row :gutter="12" class="chart-row">
               <el-col :xs="24" :md="12">
                 <el-card shadow="never" class="chart-card">
@@ -229,7 +239,10 @@ async function doExport() {
                   <template #default="{ row }">{{ formatScore(row.earnedCredits) }}</template>
                 </el-table-column>
                 <template #empty>
-                  <el-empty description="该班级暂无学生" :image-size="80" />
+                  <el-empty
+                    :description="classStats.studentCount === 0 ? '该班级暂无学生' : '该班级暂无已发布成绩'"
+                    :image-size="80"
+                  />
                 </template>
               </el-table>
             </div>
@@ -338,6 +351,10 @@ async function doExport() {
 }
 
 .summary {
+  margin-bottom: 12px;
+}
+
+.ranking-tip {
   margin-bottom: 12px;
 }
 

@@ -83,6 +83,7 @@ class GradeServiceTest {
         grade.setEnrollmentId(9L);
         grade.setStatus("DRAFT");
         when(gradeMapper.selectById(100L)).thenReturn(grade);
+        when(gradeMapper.selectByIdForUpdate(100L)).thenReturn(grade);
 
         Enrollment enrollment = new Enrollment();
         enrollment.setId(9L);
@@ -137,6 +138,7 @@ class GradeServiceTest {
         assertThat(result.getGradePoint()).isEqualByComparingTo("3.78");
         assertThat(result.getStatus()).isEqualTo("DRAFT");
         verify(gradeMapper).updateById(grade);
+        verify(gradeMapper).selectByIdForUpdate(100L);
     }
 
     @Test
@@ -221,6 +223,7 @@ class GradeServiceTest {
         assertThat(result.getTotalScore()).isEqualByComparingTo("87.8");
         assertThat(result.getGradePoint()).isEqualByComparingTo("3.78");
         assertThat(result.getRejectReason()).isNull();
+        verify(gradeMapper).selectByIdForUpdate(100L);
     }
 
     @Test
@@ -249,6 +252,7 @@ class GradeServiceTest {
         Grade result = service.review(ADMIN_ID, 100L, true, null);
         assertThat(result.getStatus()).isEqualTo("PUBLISHED");
         assertThat(result.getPublishedAt()).isNotNull();
+        verify(gradeMapper).selectByIdForUpdate(100L);
     }
 
     @Test
@@ -317,6 +321,7 @@ class GradeServiceTest {
         assertThat(result.getTotalScore()).isEqualByComparingTo("81.0");
         assertThat(result.getGradePoint()).isEqualByComparingTo("3.10");
         assertThat(result.getStatus()).isEqualTo("PUBLISHED");
+        verify(gradeMapper).selectByIdForUpdate(100L);
         ArgumentCaptor<GradeChangeLog> captor = ArgumentCaptor.forClass(GradeChangeLog.class);
         verify(gradeChangeLogMapper, times(3)).insert(captor.capture()); // usual_score/total_score/grade_point 三个变化字段
         List<GradeChangeLog> logs = captor.getAllValues();
@@ -400,6 +405,7 @@ class GradeServiceTest {
         assertThat(result.getMakeupScore()).isEqualByComparingTo("70");
         assertThat(result.getIsMakeupPassed()).isEqualTo(1);
         assertThat(GradeCalc.effectiveTotal(result)).isEqualByComparingTo("60");
+        verify(gradeMapper).selectByIdForUpdate(100L);
     }
 
     @Test

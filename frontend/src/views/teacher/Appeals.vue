@@ -61,6 +61,11 @@ function appealStatusTag(s: AppealStatus): 'warning' | 'success' | 'danger' {
   return APPEAL_STATUS_TAG_TYPES[s]
 }
 
+// 教师已认可转教务后 status 仍为 PENDING，但不能再点驳回/再次转交；后端亦已拒绝二次处理
+function isForwarded(row: AppealView): boolean {
+  return row.teacherOpinion != null && row.teacherOpinion.trim().length > 0
+}
+
 // 处理对话框：reject=驳回（REJECTED）/ forward=认可转教务（仍 PENDING，教师不改分）
 const dialogVisible = ref(false)
 const dialogMode = ref<'reject' | 'forward'>('reject')
@@ -69,6 +74,15 @@ const text = ref('')
 const submitting = ref(false)
 
 function openDialog(row: AppealView, mode: 'reject' | 'forward') {
+  if (submitting.value) return
+  if (row.status !== 'PENDING') {
+    ElMessage.warning('该异议已处理，请刷新列表')
+    return
+  }
+  if (isForwarded(row)) {
+    ElMessage.warning('该异议已认可并转教务，请等待教务处理，不能重复处理')
+    return
+  }
   target.value = row
   dialogMode.value = mode
   text.value = ''
@@ -77,7 +91,13 @@ function openDialog(row: AppealView, mode: 'reject' | 'forward') {
 
 async function confirmHandle() {
   const row = target.value
-  if (!row) return
+  if (!row || submitting.value) return
+  if (row.status !== 'PENDING' || isForwarded(row)) {
+    ElMessage.warning('该异议已处理或已转教务，请刷新列表')
+    dialogVisible.value = false
+    void load()
+    return
+  }
   const trimmed = text.value.trim()
   if (!trimmed) {
     ElMessage.warning(dialogMode.value === 'reject' ? '请填写驳回理由' : '请填写教师意见')
@@ -86,7 +106,7 @@ async function confirmHandle() {
   submitting.value = true
   try {
     await teacherHandle(row.id, { reject: dialogMode.value === 'reject', text: trimmed })
-    dialogVisible.value = false
+    if (target.value?.id === row.id) dialogVisible.value = false
     ElMessage.success(dialogMode.value === 'reject' ? '已驳回该异议' : '已认可并转教务处理（异议仍为待处理）')
     void load()
   } catch {
@@ -104,7 +124,7 @@ async function confirmHandle() {
         <el-option v-for="o in STATUS_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新</el-button>
-      <span class="toolbar-tip">仅可处理本人教学班学生的异议；认可后转教务改分，教师无权修改成绩</span>
+      <span class="toolbar-tip">仅可处理本人教学班学生的异议；认可后转教务改分，教师无权修改成绩；已转教务的异议不可重复处理</span>
     </div>
 
     <el-table v-loading="loading" :data="rows" row-key="id" border stripe>
@@ -133,8 +153,11 @@ async function confirmHandle() {
       <el-table-column label="操作" width="170" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 'PENDING'">
-            <el-button type="danger" link @click="openDialog(row, 'reject')">驳回</el-button>
-            <el-button type="primary" link @click="openDialog(row, 'forward')">认可转教务</el-button>
+            <el-tag v-if="isForwarded(row)" type="info" size="small" effect="plain">已转教务 · 待处理</el-tag>
+            <template v-else>
+              <el-button type="danger" link :disabled="submitting" @click="openDialog(row, 'reject')">驳回</el-button>
+              <el-button type="primary" link :disabled="submitting" @click="openDialog(row, 'forward')">认可转教务</el-button>
+            </template>
           </template>
           <span v-else class="muted">已处理</span>
         </template>
@@ -162,6 +185,8 @@ async function confirmHandle() {
       :title="dialogMode === 'reject' ? '驳回异议' : '认可并转教务'"
       width="480px"
       :close-on-click-modal="false"
+      :close-on-press-escape="!submitting"
+      :show-close="!submitting"
     >
       <template v-if="target">
         <el-descriptions :column="1" border size="small" class="dialog-info">
@@ -177,7 +202,7 @@ async function confirmHandle() {
           show-icon
           class="dialog-alert"
         />
-        <el-form label-width="90px">
+        <el-form label-width="90px" :disabled="submitting">
           <el-form-item :label="dialogMode === 'reject' ? '驳回理由' : '教师意见'" required>
             <el-input
               v-model="text"
@@ -191,7 +216,7 @@ async function confirmHandle() {
         </el-form>
       </template>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button :disabled="submitting" @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="confirmHandle">确定</el-button>
       </template>
     </el-dialog>

@@ -1,5 +1,6 @@
 package com.jxust.grade.controller;
 
+import com.jxust.grade.common.Log;
 import com.jxust.grade.common.PageResult;
 import com.jxust.grade.common.Result;
 import com.jxust.grade.dto.EnrollRequest;
@@ -38,6 +39,7 @@ public class EnrollmentController {
     }
 
     @PostMapping
+    @Log(module = "选课管理", action = "学生选课")
     @PreAuthorize("hasRole('STUDENT')")
     public Result<Enrollment> select(@Valid @RequestBody EnrollRequest request,
                                      @AuthenticationPrincipal LoginUser user) {
@@ -46,6 +48,7 @@ public class EnrollmentController {
     }
 
     @DeleteMapping("/{id}")
+    @Log(module = "选课管理", action = "学生退课")
     @PreAuthorize("hasRole('STUDENT')")
     public Result<Void> withdraw(@PathVariable Long id, @AuthenticationPrincipal LoginUser user) {
         enrollmentService.withdraw(currentStudentResolver.resolve(user), id);

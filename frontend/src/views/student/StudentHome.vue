@@ -43,7 +43,7 @@ async function load() {
 onMounted(load)
 
 function rankText(rank: number | null | undefined): string {
-  return rank == null ? '待统计' : '第 ' + rank + ' 名'
+  return rank == null ? '暂无排名' : '第 ' + rank + ' 名'
 }
 
 const trend = computed(() => me.value?.semesterTrend ?? [])

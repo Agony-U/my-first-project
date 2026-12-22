@@ -68,7 +68,7 @@ export interface Grade {
   publishedAt: string | null
 }
 
-/** GET /grades/my（学生）：gpa 后端已算好（HALF_UP 2 位）；排名当前恒 null，前端显示「待统计」。 */
+/** GET /grades/my（学生）：gpa 后端已算好（HALF_UP 2 位）；名次仅在已有已发布成绩时返回，暂无成绩为 null，前端显示「暂无排名」。 */
 export interface MyGradesView {
   grades: GradeView[]
   gpa: number

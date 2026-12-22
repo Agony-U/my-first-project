@@ -1,14 +1,41 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import CrudTable from '@/components/CrudTable.vue'
 import { studentApi } from '@/api/student'
 import type { Student } from '@/api/student'
+import { resetPassword } from '@/api/user'
 import { classApi } from '@/api/class'
 import type { ClassInfo } from '@/api/class'
 import type { CrudColumn, FormField } from '@/types/crud'
 
 // 班级下拉数据（后端 size 上限 100，演示数据 12 班级足够）
 const classes = ref<ClassInfo[]>([])
+const resettingId = ref<number | null>(null)
+
+/** 管理员确认后把学生登录密码恢复为初始密码 123456。 */
+async function onResetPassword(row: Student) {
+  try {
+    await ElMessageBox.confirm(
+      `确定将 ${row.name}（${row.studentNo}）的登录密码重置为初始密码 123456 吗？重置后请提醒本人尽快修改密码。`,
+      '重置登录密码',
+      { type: 'warning', confirmButtonText: '确定重置', cancelButtonText: '取消' },
+    )
+  } catch {
+    return // 用户取消
+  }
+  if (resettingId.value !== null) return
+  resettingId.value = row.id
+  try {
+    await resetPassword(row.userId)
+    ElMessage.success(`已重置 ${row.name} 的登录密码为 123456`)
+    resettingId.value = null
+  } catch {
+    // 拦截器已提示
+  } finally {
+    resettingId.value = null
+  }
+}
 onMounted(async () => {
   try {
     const data = await classApi.list({ page: 1, size: 100 })
@@ -90,5 +117,18 @@ const formFields: FormField[] = [
     :columns="columns"
     :form-fields="formFields"
     :api="studentApi"
-  />
+    :action-width="220"
+  >
+    <template #row-actions="{ row }">
+      <el-button
+        link
+        type="warning"
+        :loading="resettingId === row.id"
+        :disabled="resettingId !== null && resettingId !== row.id"
+        @click="onResetPassword(row)"
+      >
+        重置密码
+      </el-button>
+    </template>
+  </CrudTable>
 </template>

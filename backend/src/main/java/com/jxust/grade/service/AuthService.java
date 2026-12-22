@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AuthService {
 
+    public static final String DEFAULT_PASSWORD = "123456";
+
     private final SysUserMapper userMapper;
     private final JwtUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
@@ -49,6 +51,16 @@ public class AuthService {
             throw new BizException("原密码错误");
         }
         user.setPassword(passwordEncoder.encode(newPassword));
+        userMapper.updateById(user);
+    }
+
+    /** 管理员重置密码：忘记密码时恢复为初始密码 123456，以 BCrypt 写回。 */
+    public void resetPassword(Long userId) {
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BizException("用户不存在");
+        }
+        user.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
         userMapper.updateById(user);
     }
 }

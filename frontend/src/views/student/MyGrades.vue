@@ -56,8 +56,8 @@ const earnedCredits = computed(() => {
 })
 
 const gpaText = computed(() => (view.value ? view.value.gpa.toFixed(2) : '—'))
-const classRankText = computed(() => (view.value?.classRank != null ? String(view.value.classRank) : '待统计'))
-const majorRankText = computed(() => (view.value?.majorRank != null ? String(view.value.majorRank) : '待统计'))
+const classRankText = computed(() => (view.value?.classRank != null ? String(view.value.classRank) : '暂无排名'))
+const majorRankText = computed(() => (view.value?.majorRank != null ? String(view.value.majorRank) : '暂无排名'))
 
 // 提异议对话框：仅本人已发布成绩，每条成绩限一条（后端约束，前端按已有异议隐藏按钮）
 const appealVisible = ref(false)

@@ -13,8 +13,10 @@ const props = withDefaults(
     formFields: FormField[]
     api: CrudApi<T, F>
     searchPlaceholder?: string
+    /** 操作列宽度；使用 row-actions 插槽追加按钮时可调大。 */
+    actionWidth?: number
   }>(),
-  { searchPlaceholder: '输入关键词搜索' },
+  { searchPlaceholder: '输入关键词搜索', actionWidth: 150 },
 )
 
 // ---- 列表 / 分页 / 搜索 ----
@@ -286,8 +288,9 @@ async function remove(row: T) {
         show-overflow-tooltip
         :formatter="col.formatter"
       />
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" :width="actionWidth" fixed="right">
         <template #default="{ row }">
+          <slot name="row-actions" :row="row" />
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button link type="danger" @click="remove(row)">删除</el-button>
         </template>

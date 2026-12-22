@@ -198,12 +198,20 @@ public class StatsService {
                 .divide(BigDecimal.valueOf(denominator), 2, RoundingMode.HALF_UP);
     }
 
-    /** GPA 降序、同分按学号升序，返回 target 的 1 起名次；不在 peers 中返回 null。 */
+    /** GPA 降序、同分按学号升序，返回 target 的 1 起名次；仅统计已有已发布成绩的学生，未公布返回 null。 */
     private Long rankWithin(List<Student> peers, Map<Long, BigDecimal> gpaMap, Long targetId) {
-        List<Student> sorted = new ArrayList<>(peers);
+        if (!gpaMap.containsKey(targetId)) {
+            return null;
+        }
+        List<Student> sorted = new ArrayList<>();
+        for (Student s : peers) {
+            if (gpaMap.containsKey(s.getId())) {
+                sorted.add(s);
+            }
+        }
         sorted.sort((a, b) -> {
-            BigDecimal ga = gpaMap.getOrDefault(a.getId(), ZERO);
-            BigDecimal gb = gpaMap.getOrDefault(b.getId(), ZERO);
+            BigDecimal ga = gpaMap.get(a.getId());
+            BigDecimal gb = gpaMap.get(b.getId());
             int cmp = gb.compareTo(ga);
             if (cmp != 0) {
                 return cmp;
@@ -287,15 +295,21 @@ public class StatsService {
         List<Student> peers = allStudents().stream().filter(s -> classId.equals(s.getClassId())).toList();
         Map<Long, List<Ctx>> ctxByStudent = ctxs.stream().filter(c -> c.student() != null)
                 .collect(Collectors.groupingBy(c -> c.student().getId()));
-        List<Student> sorted = new ArrayList<>(peers);
+        // 排名只看已有已发布成绩的学生，避免无成绩的 0.00 被排进榜内；studentCount 仍保留全班人数。
+        List<Student> sorted = new ArrayList<>();
+        for (Student s : peers) {
+            if (gpaMap.containsKey(s.getId())) {
+                sorted.add(s);
+            }
+        }
         sorted.sort((a, b) -> {
-            int cmp = gpaMap.getOrDefault(b.getId(), ZERO).compareTo(gpaMap.getOrDefault(a.getId(), ZERO));
+            int cmp = gpaMap.get(b.getId()).compareTo(gpaMap.get(a.getId()));
             return cmp != 0 ? cmp : a.getStudentNo().compareTo(b.getStudentNo());
         });
         List<StudentRankItem> ranking = new ArrayList<>();
         for (int i = 0; i < sorted.size(); i++) {
             Student s = sorted.get(i);
-            BigDecimal gpa = gpaMap.getOrDefault(s.getId(), ZERO);
+            BigDecimal gpa = gpaMap.get(s.getId());
             BigDecimal earned = earnedCreditsOf(ctxByStudent.getOrDefault(s.getId(), List.of()));
             ranking.add(new StudentRankItem(i + 1, s.getId(), s.getStudentNo(), s.getName(), gpa, earned));
         }

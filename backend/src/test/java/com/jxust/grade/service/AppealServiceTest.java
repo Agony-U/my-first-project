@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jxust.grade.common.BizException;
 import com.jxust.grade.dto.ScoreInput;
+import com.jxust.grade.entity.Course;
 import com.jxust.grade.entity.Enrollment;
 import com.jxust.grade.entity.Grade;
 import com.jxust.grade.entity.GradeAppeal;
@@ -122,6 +123,7 @@ class AppealServiceTest {
         when(enrollmentMapper.selectById(9L)).thenReturn(enrollment);
         when(teachingClassMapper.selectById(21L)).thenReturn(tc);
         when(gradeAppealMapper.selectById(200L)).thenReturn(appeal);
+        when(gradeAppealMapper.selectByIdForUpdate(200L)).thenReturn(appeal);
     }
 
     private static BizException biz(Runnable action) {
@@ -243,6 +245,7 @@ class AppealServiceTest {
         assertEquals("核分无误", saved.getReply());
         assertEquals(13L, saved.getHandlerId());
         assertNotNull(saved.getHandledAt());
+        verify(gradeAppealMapper).selectByIdForUpdate(200L);
     }
 
     @Test
@@ -260,6 +263,13 @@ class AppealServiceTest {
     @Test
     void teacherEndorseRequiresOpinion() {
         assertEquals("教师意见不能为空", biz(() -> service.teacherHandle(13L, 200L, false, " ")).getMessage());
+    }
+
+    @Test
+    void teacherCannotHandleAfterEndorsingToAdmin() {
+        service.teacherHandle(13L, 200L, false, "卷面确有误");
+        BizException e = biz(() -> service.teacherHandle(13L, 200L, true, "已改口"));
+        assertEquals("教师已认可并转教务，不能重复处理", e.getMessage());
     }
 
     @Test
@@ -292,6 +302,7 @@ class AppealServiceTest {
         assertEquals("异议成立，更正分数", saved.getReply());
         assertEquals(1L, saved.getHandlerId());
         assertNotNull(saved.getHandledAt());
+        verify(gradeAppealMapper).selectByIdForUpdate(200L);
     }
 
     @Test
@@ -367,5 +378,39 @@ class AppealServiceTest {
         assertTrue(result.records().isEmpty());
         assertEquals(0L, result.total());
         verify(gradeAppealMapper, never()).selectPage(any(), any());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void appealViewCarriesCourseAndScoreContextForGrading() {
+        Page<GradeAppeal> records = new Page<>(1, 10);
+        records.setTotal(1);
+        records.setRecords(List.of(appeal));
+        when(gradeAppealMapper.selectPage(any(), any())).thenReturn(records);
+        when(studentMapper.selectList(any())).thenReturn(List.of(student));
+        grade.setUsualScore(new BigDecimal("82.5"));
+        grade.setExperimentScore(new BigDecimal("76.0"));
+        grade.setFinalScore(new BigDecimal("80.0"));
+        when(gradeMapper.selectList(any())).thenReturn(List.of(grade));
+        when(enrollmentMapper.selectList(any())).thenReturn(List.of(enrollment));
+        when(teachingClassMapper.selectList(any())).thenReturn(List.of(tc));
+        Course course = new Course();
+        course.setId(15L);
+        course.setName("数据结构");
+        course.setUsualWeight(30);
+        course.setExperimentWeight(10);
+        course.setFinalWeight(60);
+        when(courseMapper.selectList(any())).thenReturn(List.of(course));
+
+        var result = service.pageForUser(new LoginUser(1L, "admin", "ADMIN"), null, 1, 10);
+        assertEquals(1, result.records().size());
+        var view = result.records().get(0);
+        assertEquals(15L, view.courseId());
+        assertEquals(0, new BigDecimal("82.5").compareTo(view.usualScore()));
+        assertEquals(0, new BigDecimal("76.0").compareTo(view.experimentScore()));
+        assertEquals(0, new BigDecimal("80.0").compareTo(view.finalScore()));
+        assertEquals(30, view.usualWeight());
+        assertEquals(10, view.experimentWeight());
+        assertEquals(60, view.finalWeight());
     }
 }

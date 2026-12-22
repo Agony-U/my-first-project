@@ -56,6 +56,7 @@ public class GradeController {
     }
 
     @PutMapping("/{id}")
+    @Log(module = "成绩管理", action = "保存成绩草稿")
     @PreAuthorize("hasRole('TEACHER')")
     public Result<Grade> saveDraft(@AuthenticationPrincipal LoginUser user,
                                    @PathVariable Long id, @RequestBody ScoreInput input) {
@@ -63,6 +64,7 @@ public class GradeController {
     }
 
     @PostMapping("/{id}/submit")
+    @Log(module = "成绩管理", action = "提交成绩")
     @PreAuthorize("hasRole('TEACHER')")
     public Result<Grade> submit(@AuthenticationPrincipal LoginUser user, @PathVariable Long id) {
         return Result.ok(gradeService.submit(user.id(), id));
@@ -86,6 +88,7 @@ public class GradeController {
     }
 
     @PostMapping("/{id}/makeup")
+    @Log(module = "成绩管理", action = "录入补考成绩")
     @PreAuthorize("hasRole('TEACHER')")
     public Result<Grade> makeup(@AuthenticationPrincipal LoginUser user, @PathVariable Long id,
                                 @Valid @RequestBody MakeupRequest request) {
