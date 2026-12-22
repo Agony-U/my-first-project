@@ -125,7 +125,7 @@ mvn test          # 250 测试（成绩计算/选课规则/并发/权限隔离/�
 
 ## 仓库
 
-GitHub：https://github.com/Agony-U/my-first-project （当前为 Private 仓库，交前请改为 Public 或添加协作者）
+GitHub：https://github.com/Agony-U/my-first-project （Public 仓库，可匿名访问）
 
 ## 许可
 
