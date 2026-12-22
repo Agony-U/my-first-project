@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { ArrowDown, Expand, Lock, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, Expand, HomeFilled, Lock, SwitchButton } from '@element-plus/icons-vue'
 import { changePassword } from '@/api/auth'
 import SideMenu from '@/components/SideMenu.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -41,7 +41,24 @@ watch(
   },
 )
 
+// 路由切换后，主内容滚动容器回到顶部（浏览器前进/后退的恢复由 router scrollBehavior 处理窗口滚动）
+const mainScrollRef = ref<HTMLElement | null>(null)
+watch(
+  () => route.fullPath,
+  async () => {
+    await nextTick()
+    if (mainScrollRef.value) {
+      mainScrollRef.value.scrollTop = 0
+    }
+  },
+)
+
 const pageTitle = computed(() => route.meta.title ?? '大学成绩管理系统')
+
+// ---- 面包屑：首页 / 当前页标题 ----
+const homeRoutePath = computed(() => (auth.role === 'ADMIN' ? '/admin/dashboard' : auth.homePath))
+const isHomePage = computed(() => route.path === homeRoutePath.value)
+const showCurrentCrumb = computed(() => pageTitle.value !== '首页')
 
 // ---- 顶栏用户下拉 ----
 const userInitial = computed(() => auth.user?.realName?.charAt(0) ?? '用')
@@ -122,7 +139,7 @@ async function submitPassword() {
 <template>
   <el-container class="layout">
     <!-- 桌面端（>=992px）：固定侧边栏 -->
-    <el-aside v-if="isDesktop" width="220px" class="layout-aside">
+    <el-aside v-if="isDesktop" width="232px" class="layout-aside">
       <SideMenu />
     </el-aside>
 
@@ -134,18 +151,31 @@ async function submitPassword() {
             v-if="!isDesktop"
             text
             :icon="Expand"
-            aria-label="打开菜单"
+            class="menu-toggle"
+            aria-label="打开导航菜单"
+            :aria-expanded="drawerVisible"
             @click="drawerVisible = true"
           />
-          <span class="page-title">{{ pageTitle }}</span>
+          <el-breadcrumb separator="/" class="header-breadcrumb">
+            <el-breadcrumb-item :to="isHomePage ? undefined : homeRoutePath">
+              <span class="crumb-home">
+                <el-icon :size="14"><HomeFilled /></el-icon>
+                <span>首页</span>
+              </span>
+            </el-breadcrumb-item>
+            <el-breadcrumb-item v-if="showCurrentCrumb">{{ pageTitle }}</el-breadcrumb-item>
+          </el-breadcrumb>
         </div>
+
         <el-dropdown trigger="click" @command="onUserCommand">
-          <div class="user-trigger">
-            <el-avatar :size="30" class="user-avatar">{{ userInitial }}</el-avatar>
-            <span class="user-name">{{ displayName }}</span>
-            <el-tag size="small" type="primary">{{ displayRole }}</el-tag>
-            <el-icon><ArrowDown /></el-icon>
-          </div>
+          <button type="button" class="user-trigger" aria-label="打开用户菜单">
+            <el-avatar :size="34" class="user-avatar">{{ userInitial }}</el-avatar>
+            <span class="user-meta">
+              <span class="user-name">{{ displayName }}</span>
+              <span class="user-role">{{ displayRole }}</span>
+            </span>
+            <el-icon class="user-caret" :size="12"><ArrowDown /></el-icon>
+          </button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="password">
@@ -158,8 +188,17 @@ async function submitPassword() {
           </template>
         </el-dropdown>
       </el-header>
+
       <el-main class="layout-main">
-        <router-view />
+        <div ref="mainScrollRef" class="layout-scroll">
+          <div class="layout-content">
+            <router-view v-slot="{ Component }">
+              <transition name="page-fade" mode="out-in">
+                <component :is="Component" :key="route.path" />
+              </transition>
+            </router-view>
+          </div>
+        </div>
       </el-main>
     </el-container>
 
@@ -167,11 +206,12 @@ async function submitPassword() {
     <el-drawer
       v-model="drawerVisible"
       direction="ltr"
-      size="240px"
+      size="min(280px, 84vw)"
       :with-header="false"
+      title="导航菜单"
       class="layout-drawer"
     >
-      <SideMenu />
+      <SideMenu show-close @close="drawerVisible = false" />
     </el-drawer>
 
     <!-- 修改密码对话框 -->
@@ -224,62 +264,230 @@ async function submitPassword() {
 
 <style scoped>
 .layout {
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--app-bg);
 }
 
 .layout-aside {
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border-right: 1px solid var(--el-border-color-light);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+
+.layout-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
 }
 
 .layout-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 60px;
-  background: #fff;
-  border-bottom: 1px solid var(--el-border-color-light);
+  gap: 16px;
+  height: var(--layout-header-height);
+  padding: 0 clamp(14px, 2vw, 28px);
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 5;
 }
 
 .header-left {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
-.page-title {
-  font-size: 16px;
+.menu-toggle {
+  width: 38px;
+  height: 38px;
+  margin-left: -6px;
+  border-radius: 10px;
+  color: var(--text-1);
+  font-size: 19px;
+}
+
+.menu-toggle:hover {
+  background: var(--brand-50);
+  color: var(--brand-500);
+}
+
+.header-breadcrumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.crumb-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__inner) {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__inner.is-link:hover) {
+  color: var(--brand-500);
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__separator) {
+  margin: 0 9px;
+  color: #c3ccda;
+  font-weight: 400;
+}
+
+.header-breadcrumb :deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
+  color: var(--text-1);
   font-weight: 600;
+  max-width: min(46vw, 420px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .user-trigger {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 4px 11px 4px 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  outline: none;
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.user-trigger:hover {
+  border-color: var(--brand-200);
+  background: #fbfcff;
+  box-shadow: 0 8px 20px -16px rgba(47, 84, 235, 0.7);
 }
 
 .user-avatar {
-  background: var(--el-color-primary);
+  flex-shrink: 0;
+  background: var(--brand-gradient);
   color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 6px 12px -8px rgba(47, 84, 235, 0.8);
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  line-height: 1.25;
 }
 
 .user-name {
-  font-size: 14px;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.user-role {
+  font-size: 11px;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+}
+
+.user-caret {
+  color: var(--text-3);
 }
 
 .layout-main {
-  padding: 16px;
-  background: #f5f7fa;
-  overflow: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--app-bg);
 }
 
-@media (max-width: 576px) {
-  .user-name {
+.layout-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 22px 26px 36px;
+}
+
+.layout-content {
+  width: 100%;
+  max-width: var(--layout-content-max);
+  margin: 0 auto;
+}
+
+@media (max-width: 1200px) {
+  .layout-scroll {
+    padding: 20px 20px 32px;
+  }
+}
+
+@media (max-width: 991px) {
+  .layout-header {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .layout-scroll {
+    padding: 16px 14px 26px;
+  }
+}
+
+@media (max-width: 575px) {
+  .layout-header {
+    padding: 0 12px;
+  }
+
+  .layout-scroll {
+    padding: 12px 10px 22px;
+  }
+
+  .user-trigger {
+    gap: 2px;
+    padding: 2px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .user-trigger:hover {
+    background: var(--brand-50);
+    box-shadow: none;
+  }
+
+  .user-meta {
     display: none;
+  }
+
+  .user-caret {
+    display: none;
+  }
+
+  .header-breadcrumb :deep(.el-breadcrumb__separator) {
+    margin: 0 6px;
   }
 }
 </style>

@@ -33,6 +33,7 @@ import Forbidden403 from '@/views/error/Forbidden403.vue'
 import NotFound404 from '@/views/error/NotFound404.vue'
 import { pinia } from '@/stores'
 import { homePathOf, useAuthStore } from '@/stores/auth'
+import { canCarryRedirect, sanitizeRedirect } from '@/utils/redirect'
 import type { Role } from '@/types/api'
 
 declare module 'vue-router' {
@@ -235,19 +236,32 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(_to, _from, savedPosition) {
+    // 浏览器前进/后退优先恢复位置，其余页面切换一律回到顶部
+    return savedPosition ?? { top: 0 }
+  },
 })
 
 // 全局前置守卫：未登录 → /login；角色不符 → /403；已登录访问 /login → 按角色跳首页
 router.beforeEach((to) => {
   const auth = useAuthStore(pinia)
   if (to.meta.public) {
-    if (to.path === '/login' && auth.isLoggedIn) {
+    if (to.name === 'Login' && auth.isLoggedIn) {
+      // 已登录访问 /login：?redirect= 仅接受站内路径，优先回跳，否则回角色首页
+      const redirect = sanitizeRedirect(to.query.redirect)
+      if (redirect) {
+        return redirect
+      }
       const home = homePathOf(auth.role)
       return home === '/login' ? true : home
     }
     return true
   }
   if (!auth.isLoggedIn) {
+    // 登录页/403/404 不携带 redirect，避免登录后回到错误页或形成循环
+    if (canCarryRedirect(to.path)) {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
     return '/login'
   }
   const roles = to.meta.roles
@@ -255,6 +269,12 @@ router.beforeEach((to) => {
     return '/403'
   }
   return true
+})
+
+// 路由切换后同步浏览器标签页标题
+router.afterEach((to) => {
+  const title = to.meta.title
+  document.title = title ? title + ' · 大学成绩管理系统' : '大学成绩管理系统'
 })
 
 export default router

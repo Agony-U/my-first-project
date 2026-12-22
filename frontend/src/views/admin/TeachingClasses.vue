@@ -65,12 +65,29 @@ function sectionOrderValidator(_value: unknown, form: Record<string, any>): stri
   return undefined
 }
 
+// final-fix F1：教学班一旦有选课记录，后端会拒绝修改课程/学期/任课教师。
+// 视图字段 selectedCount 即实际选课人数，用它在前端直接锁定这三个身份字段并给出提示。
+// （TeachingClassView 暂无成绩相关字段，因此不做「已有成绩」判断。）
+function isIdentityLocked(_model: Record<string, any>, row: Record<string, any> | null): boolean {
+  return Number(row?.selectedCount ?? 0) > 0
+}
+
+function identityLockTip(_model: Record<string, any>, row: Record<string, any> | null): string | undefined {
+  const count = Number(row?.selectedCount ?? 0)
+  if (!row || count <= 0) {
+    return undefined
+  }
+  return '该教学班已有 ' + count + ' 人选课，课程、学期与任课教师已锁定，不可修改；容量、上课时间、地点与状态仍可调整。'
+}
+
 const formFields: FormField[] = [
   {
     prop: 'courseId',
     label: '课程',
     type: 'select',
     required: true,
+    disabledOnEdit: isIdentityLocked,
+    tip: identityLockTip,
     options: () => courses.value.map((c) => ({ label: `${c.name}（${c.code}）`, value: c.id })),
   },
   {
@@ -78,6 +95,7 @@ const formFields: FormField[] = [
     label: '教师',
     type: 'select',
     required: true,
+    disabledOnEdit: isIdentityLocked,
     options: () => teachers.value.map((t) => ({ label: `${t.name}（${t.teacherNo}）`, value: t.id })),
   },
   {
@@ -85,6 +103,7 @@ const formFields: FormField[] = [
     label: '学期',
     type: 'select',
     required: true,
+    disabledOnEdit: isIdentityLocked,
     options: () => semesters.value.map((s) => ({ label: s.name, value: s.id })),
   },
   { prop: 'capacity', label: '容量', type: 'number', required: true, min: 1, precision: 0, defaultValue: 50 },

@@ -1,41 +1,60 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import type { EChartsOption } from 'echarts'
 import type { SemesterTrend } from '@/api/stats'
+import echarts from '@/utils/echarts'
 
 const props = withDefaults(
-  defineProps<{ data: SemesterTrend[]; title?: string; valueName?: string }>(),
+  defineProps<{ data: SemesterTrend[]; title?: string; valueName?: string; hideTitle?: boolean }>(),
   { valueName: '平均 GPA' },
 )
 
-function buildOption(): echarts.EChartsOption {
+type ChartInstance = ReturnType<typeof echarts.init>
+
+function buildOption(): EChartsOption {
   return {
-    title: { text: props.title ?? '学期 GPA 趋势', left: 'center', textStyle: { fontSize: 14 } },
+    title: {
+      show: !props.hideTitle,
+      text: props.title ?? '学期 GPA 趋势',
+      left: 'center',
+      textStyle: { fontSize: 14, fontWeight: 600, color: '#1b2638' },
+    },
     tooltip: { trigger: 'axis' },
-    grid: { left: 48, right: 24, top: 48, bottom: 40 },
+    grid: { left: 48, right: 24, top: props.hideTitle ? 26 : 48, bottom: 40 },
     xAxis: {
       type: 'category',
       data: props.data.map((t) => t.semesterName ?? '学期' + t.semesterId),
-      axisLabel: { width: 120, overflow: 'truncate' },
+      axisLabel: { width: 120, overflow: 'truncate', color: '#6b778c', fontSize: 12 },
+      axisLine: { lineStyle: { color: '#e6ebf5' } },
+      axisTick: { show: false },
     },
-    yAxis: { type: 'value', name: props.valueName, min: 0 },
+    yAxis: {
+      type: 'value',
+      name: props.valueName,
+      min: 0,
+      nameTextStyle: { color: '#8b97aa', fontSize: 12 },
+      axisLabel: { color: '#8b97aa', fontSize: 11 },
+      splitLine: { lineStyle: { color: '#eef2f9', type: 'dashed' } },
+    },
     series: [
       {
         name: props.valueName,
         type: 'line',
         smooth: true,
+        symbol: 'circle',
+        symbolSize: 7,
         data: props.data.map((t) => t.gpa),
         itemStyle: { color: '#722ed1' },
-        areaStyle: { opacity: 0.12 },
-        label: { show: true, position: 'top' },
+        lineStyle: { width: 3, color: '#722ed1' },
+        areaStyle: { opacity: 0.12, color: '#722ed1' },
+        label: { show: true, position: 'top', color: '#4b5870', fontSize: 11 },
       },
     ],
   }
 }
 
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import * as echarts from 'echarts'
-
 const el = ref<HTMLDivElement | null>(null)
-let chart: echarts.ECharts | null = null
+let chart: ChartInstance | null = null
 let observer: ResizeObserver | null = null
 
 function render() {
@@ -46,6 +65,7 @@ function onResize() {
   chart?.resize()
 }
 
+watch(() => props.hideTitle, render)
 watch(() => props.data, render, { deep: true })
 
 onMounted(() => {

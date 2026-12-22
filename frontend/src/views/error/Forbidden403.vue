@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { HomeFilled } from '@element-plus/icons-vue'
+import ErrorPage from '@/components/ErrorPage.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -11,20 +13,7 @@ function goHome() {
 </script>
 
 <template>
-  <div class="error-page">
-    <el-result icon="warning" title="403" sub-title="抱歉，您没有权限访问该页面">
-      <template #extra>
-        <el-button type="primary" @click="goHome">返回首页</el-button>
-      </template>
-    </el-result>
-  </div>
+  <ErrorPage code="403" title="抱歉，您没有权限访问该页面">
+    <el-button type="primary" size="large" :icon="HomeFilled" @click="goHome">返回首页</el-button>
+  </ErrorPage>
 </template>
-
-<style scoped>
-.error-page {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60vh;
-}
-</style>

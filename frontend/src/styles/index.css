@@ -1,5 +1,10 @@
-/* 主题色：高校蓝（覆盖 Element Plus 主色及其派生色） */
+/* ==========================================================================
+   大学成绩管理系统 · 全局设计规范
+   高校蓝 + 白卡片：统一设计 token、Element Plus 视觉统一、动效与无障碍
+   ========================================================================== */
+
 :root {
+  /* ---- 品牌色（主色保持 #2f54eb，可配渐变） ---- */
   --el-color-primary: #2f54eb;
   --el-color-primary-light-3: #6b85f1;
   --el-color-primary-light-5: #97a9f5;
@@ -7,6 +12,49 @@
   --el-color-primary-light-8: #d8defb;
   --el-color-primary-light-9: #eceffd;
   --el-color-primary-dark-2: #2643bc;
+
+  --brand-50: #f0f4ff;
+  --brand-100: #e3ebff;
+  --brand-200: #c7d5ff;
+  --brand-500: #2f54eb;
+  --brand-600: #2643bc;
+  --brand-700: #1e3597;
+  --brand-gradient: linear-gradient(135deg, #2f54eb 0%, #4c6ef5 55%, #6b8cff 100%);
+  --brand-gradient-deep: linear-gradient(150deg, #0f1b46 0%, #1b2f7f 48%, #2f54eb 100%);
+
+  /* ---- 中性色 / 页面 ---- */
+  --app-bg: #f3f6fc;
+  --surface: #ffffff;
+  --surface-soft: #f7f9fd;
+  --line: #e6ebf5;
+  --line-soft: #eef2f9;
+  --text-1: #1b2638;
+  --text-2: #5a677c;
+  --text-3: #647084;
+
+  /* ---- 圆角 / 阴影 / 布局 ---- */
+  --radius-sm: 8px;
+  --radius-card: 14px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(24, 39, 75, 0.04), 0 10px 26px -18px rgba(24, 39, 75, 0.22);
+  --shadow-hover: 0 2px 4px rgba(24, 39, 75, 0.05), 0 18px 38px -20px rgba(24, 39, 75, 0.28);
+  --shadow-pop: 0 24px 60px -22px rgba(15, 31, 79, 0.36);
+  --layout-header-height: 64px;
+  --layout-content-max: 1440px;
+
+  /* ---- Element Plus 视觉微调 ---- */
+  --el-text-color-primary: var(--text-1);
+  --el-text-color-regular: #3f4c61;
+  --el-text-color-secondary: var(--text-2);
+  --el-text-color-placeholder: #9aa6b8;
+  --el-border-radius-base: 8px;
+  --el-border-color-lighter: #eef1f7;
+  --el-border-color-light: var(--line);
+  --el-border-color: #d9e1ee;
+  --el-fill-color-light: #f5f8ff;
+  --el-fill-color-blank: #ffffff;
+  --el-bg-color-page: var(--app-bg);
 }
 
 * {
@@ -22,18 +70,338 @@ body,
 }
 
 body {
-  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
-  background: #f5f7fa;
-  color: #303133;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  background: var(--app-bg);
+  color: var(--text-1);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* 抽屉式侧边栏（<992px）内容去内边距 */
+::selection {
+  background: var(--brand-100);
+  color: var(--brand-700);
+}
+
+/* 键盘可达性：仅键盘聚焦时显示焦点环 */
+:focus-visible {
+  outline: 2px solid #7f97f7;
+  outline-offset: 2px;
+}
+
+/* 细滚动条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #ccd6e8 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #ccd6e8;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b3c0d8;
+}
+
+/* 抽屉式侧边栏（<992px）：内容贴边铺满，不留抽屉 body 默认内边距 */
 .layout-drawer .el-drawer__body {
   padding: 0;
+  overflow: hidden;
 }
 
-/* 成绩单打印（Task11）：隐藏导航/侧栏/抽屉/按钮，A4 版式，内容区解除滚动与高度限制 */
+.layout-drawer.el-drawer {
+  border-radius: 0 20px 20px 0;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   Element Plus 统一美化
+   ========================================================================== */
+
+/* ---- 卡片 ---- */
+.el-card {
+  --el-card-border-color: var(--line);
+  --el-card-border-radius: var(--radius-card);
+  --el-card-padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.el-card.is-never-shadow,
+.el-card.is-always-shadow {
+  box-shadow: var(--shadow-card);
+}
+
+.el-card.is-hover-shadow:hover {
+  box-shadow: var(--shadow-hover);
+}
+
+.el-card__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.el-card__body {
+  color: var(--text-1);
+}
+
+/* ---- 按钮 ---- */
+.el-button {
+  font-weight: 500;
+}
+
+.el-button:not(.is-circle):not(.is-round) {
+  border-radius: 9px;
+}
+
+.el-button--primary:not(.is-plain):not(.is-link):not(.is-text) {
+  --el-button-hover-bg-color: #4365ee;
+  --el-button-hover-border-color: #4365ee;
+  --el-button-active-bg-color: #2643bc;
+  --el-button-active-border-color: #2643bc;
+  box-shadow: 0 6px 14px -10px rgba(47, 84, 235, 0.7);
+}
+
+/* ---- 输入类控件 ---- */
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  border-radius: 8px;
+}
+
+.el-input__wrapper {
+  transition: box-shadow 0.18s ease;
+}
+
+/* ---- 对话框 / 弹层 ---- */
+.el-dialog {
+  --el-dialog-border-radius: 18px;
+  --el-dialog-padding-primary: 0px;
+  padding: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-pop);
+}
+
+.el-dialog__header {
+  padding: 20px 24px 12px;
+  margin-right: 0;
+}
+
+.el-dialog__title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.el-dialog__headerbtn {
+  top: 14px;
+  right: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.el-dialog__body {
+  padding: 8px 24px 18px;
+  color: var(--text-2);
+}
+
+.el-dialog__footer {
+  padding: 12px 24px 20px;
+}
+
+.el-message-box {
+  --el-messagebox-border-radius: 16px;
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-pop);
+}
+
+.el-message-box__title {
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.el-message {
+  border-radius: 10px;
+  box-shadow: 0 10px 26px -16px rgba(24, 39, 75, 0.35);
+}
+
+.el-popper.is-light {
+  border-radius: 12px;
+}
+
+.el-dropdown-menu {
+  padding: 6px;
+  border-radius: 12px;
+}
+
+.el-dropdown-menu__item {
+  border-radius: 8px;
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.el-dropdown-menu__item--divided {
+  margin: 6px 0 4px;
+  border-top-color: var(--line-soft);
+}
+
+/* ---- 表格 ---- */
+.el-table {
+  --el-table-header-bg-color: #f4f7ff;
+  --el-table-header-text-color: #33415c;
+  --el-table-row-hover-bg-color: #f5f8ff;
+  --el-table-border-color: #e8edf6;
+  --el-table-current-row-bg-color: #eef3ff;
+  border-radius: 12px;
+  font-size: 13.5px;
+  color: #33415c;
+}
+
+.el-table th.el-table__cell {
+  padding: 11px 0;
+  font-weight: 600;
+  background: #f4f7ff;
+}
+
+.el-table td.el-table__cell {
+  padding: 10px 0;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #fafcfe;
+}
+
+.el-table__inner-wrapper::before {
+  background-color: #e8edf6;
+}
+
+.el-table .cell {
+  line-height: 1.55;
+}
+
+/* ---- 标签 / 分页 ---- */
+.el-tag {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.el-pagination {
+  --el-pagination-border-radius: 8px;
+}
+
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: 8px;
+  background: #f4f6fb;
+  color: var(--text-2);
+  font-weight: 500;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.el-pagination.is-background .el-pager li:hover,
+.el-pagination.is-background .btn-prev:hover,
+.el-pagination.is-background .btn-next:hover {
+  color: var(--el-color-primary);
+  background: var(--brand-50);
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  color: #fff;
+  background: var(--brand-gradient);
+  box-shadow: 0 6px 14px -10px rgba(47, 84, 235, 0.8);
+}
+
+/* ---- 提示 / 空状态 ---- */
+.el-alert {
+  border-radius: 10px;
+}
+
+.el-empty__description p {
+  color: var(--text-3);
+}
+
+/* ---- 页面切换过渡（MainLayout 使用） ---- */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* ---- 小屏弹窗更紧凑 ---- */
+@media (max-width: 576px) {
+  .el-dialog__header {
+    padding: 18px 18px 10px;
+  }
+
+  .el-dialog__body {
+    padding: 8px 18px 16px;
+  }
+
+  .el-dialog__footer {
+    padding: 10px 18px 18px;
+  }
+
+  .el-message-box {
+    max-width: calc(100vw - 28px);
+    padding: 18px;
+  }
+}
+
+/* ---- 尊重系统「减少动态效果」设置 ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .page-fade-enter-active,
+  .page-fade-leave-active {
+    transition: none !important;
+  }
+
+  .page-fade-enter-from,
+  .page-fade-leave-to {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   成绩单打印（Task11）：隐藏导航/侧栏/抽屉/按钮，A4 版式，内容区解除滚动与高度限制
+   ========================================================================== */
 @media print {
   @page {
     size: A4;
@@ -65,5 +433,26 @@ body {
     overflow: visible;
     padding: 0;
     background: #fff;
+  }
+
+  /* 主内容滚动容器（MainLayout .layout-scroll）打印时同样解除滚动与内边距 */
+  #app .layout-scroll {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+
+  #app .layout-content {
+    max-width: none;
+    width: auto;
+    margin: 0;
+    padding: 0;
+  }
+
+  .el-card {
+    box-shadow: none !important;
+    border-color: #e5e7eb !important;
   }
 }

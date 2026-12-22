@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { pinia } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
+import { canCarryRedirect } from '@/utils/redirect'
 import type { Result } from '@/types/api'
 
 const http = axios.create({
@@ -28,8 +29,11 @@ function handleUnauthorized(message?: string) {
   const auth = useAuthStore(pinia)
   auth.clear()
   ElMessage.error(message || '登录已过期，请重新登录')
-  if (router.currentRoute.value.path !== '/login') {
-    void router.push('/login')
+  const current = router.currentRoute.value
+  if (current.path !== '/login') {
+    // 携带当前页面地址，重新登录后回到原页面（登录页/403/404 不带）
+    const query = canCarryRedirect(current.path) ? { redirect: current.fullPath } : undefined
+    void router.push({ path: '/login', query })
   }
 }
 

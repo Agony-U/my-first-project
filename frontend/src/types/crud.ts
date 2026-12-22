@@ -33,8 +33,10 @@ export interface FormField {
   /** 选项；传函数可随异步加载的下拉数据更新。 */
   options?: FormFieldOption[] | (() => FormFieldOption[])
   defaultValue?: unknown
-  /** 字段下方提示文字（如「初始密码 123456」）。 */
-  tip?: string
+  /** 字段下方提示文字（如「初始密码 123456」）；可传函数在编辑时按当前表单/行动态返回，返回空字符串则不显示。 */
+  tip?: string | ((model: Record<string, any>, row: Record<string, any> | null) => string | undefined)
+  /** 仅在编辑时禁用该字段：true 或按当前表单/正在编辑的行判断（如已有选课记录的教学班锁定身份字段）。 */
+  disabledOnEdit?: boolean | ((model: Record<string, any>, row: Record<string, any> | null) => boolean)
   /** 追加的 el-form 校验规则。 */
   rules?: FormItemRule[]
   /** 自定义校验：返回错误文案，通过返回 undefined；可读取整个表单做跨字段校验。 */

@@ -46,9 +46,24 @@ class CourseSemesterReadAccessIntegrationTest {
     }
 
     private String courseJson(String code) {
+        return courseJson(code, 1L);
+    }
+
+    private String courseJson(String code, long departmentId) {
         return "{\"code\":\"" + code + "\",\"name\":\"读写权限测试课程\"" + ",\"credit\":2,\"hours\":32,"
-                + "\"category\":\"PUBLIC_ELECTIVE\",\"departmentId\":4,"
+                + "\"category\":\"PUBLIC_ELECTIVE\",\"departmentId\":" + departmentId + ","
                 + "\"usualWeight\":30,\"experimentWeight\":0,\"finalWeight\":70}";
+    }
+
+    /** 测试不硬编码业务数据审计 id：从院系列表取真实存在的院系，避免全量 data.sql 重载后 seed id 变化导致误报。 */
+    private long anyDepartmentId(String adminToken) throws Exception {
+        String body = mockMvc.perform(get("/api/departments?page=1&size=10").header("Authorization", auth(adminToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        Number id = JsonPath.read(body, "$.data.records[0].id");
+        assertThat(id.longValue()).isPositive();
+        return id.longValue();
     }
 
     private String semesterJson() {
@@ -124,7 +139,7 @@ class CourseSemesterReadAccessIntegrationTest {
         long id = 0;
         try {
             String body = mockMvc.perform(post("/api/courses").header("Authorization", auth(admin))
-                            .contentType(MediaType.APPLICATION_JSON).content(courseJson(code)))
+                            .contentType(MediaType.APPLICATION_JSON).content(courseJson(code, anyDepartmentId(admin))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.code").value(0))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);

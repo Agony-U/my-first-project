@@ -76,6 +76,8 @@ const formRef = ref<FormInstance>()
 const formModel = ref<Record<string, any>>({})
 // 上一次表单快照：用于识别哪个字段变化，触发关联字段联动校验
 let prevModel: Record<string, any> = {}
+// 正在编辑的行（新增时为 null）：供 disabledOnEdit / 动态 tip 判断
+const editingRow = ref<Record<string, any> | null>(null)
 
 function initialValue(field: FormField): unknown {
   if (field.defaultValue !== undefined) {
@@ -97,6 +99,7 @@ function initialValue(field: FormField): unknown {
 function openCreate() {
   mode.value = 'create'
   editingId.value = null
+  editingRow.value = null
   formModel.value = Object.fromEntries(props.formFields.map((f) => [f.prop, initialValue(f)]))
   prevModel = { ...formModel.value }
   dialogVisible.value = true
@@ -107,6 +110,7 @@ function openEdit(row: T) {
   mode.value = 'edit'
   editingId.value = row.id
   const record = row as Record<string, any>
+  editingRow.value = record
   formModel.value = Object.fromEntries(
     props.formFields.map((f) => [f.prop, record[f.prop] ?? initialValue(f)]),
   )
@@ -120,6 +124,20 @@ function fieldOptions(field: FormField): FormFieldOption[] {
     return []
   }
   return typeof field.options === 'function' ? field.options() : field.options
+}
+
+// 编辑态按字段配置禁用（如已有选课记录的教学班锁定课程/教师/学期）
+function fieldDisabled(field: FormField): boolean {
+  if (mode.value !== 'edit' || !field.disabledOnEdit) {
+    return false
+  }
+  const rule = field.disabledOnEdit
+  return typeof rule === 'function' ? rule(formModel.value, editingRow.value) : rule
+}
+
+// 字段提示：支持静态文案或随当前编辑行变化的动态文案
+function fieldTip(field: FormField): string | undefined {
+  return typeof field.tip === 'function' ? field.tip(formModel.value, editingRow.value) : field.tip
 }
 
 function rulesFor(field: FormField): FormItemRule[] {
@@ -309,6 +327,7 @@ async function remove(row: T) {
           <el-input-number
             v-if="field.type === 'number'"
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             :min="field.min"
             :max="field.max"
             :precision="field.precision"
@@ -319,6 +338,7 @@ async function remove(row: T) {
           <el-select
             v-else-if="field.type === 'select'"
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             :placeholder="field.placeholder ?? '请选择' + field.label"
             clearable
             filterable
@@ -331,7 +351,11 @@ async function remove(row: T) {
               :value="opt.value"
             />
           </el-select>
-          <el-radio-group v-else-if="field.type === 'radio'" v-model="formModel[field.prop]">
+          <el-radio-group
+            v-else-if="field.type === 'radio'"
+            v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
+          >
             <el-radio
               v-for="opt in fieldOptions(field)"
               :key="String(opt.value)"
@@ -343,6 +367,7 @@ async function remove(row: T) {
           <el-date-picker
             v-else-if="field.type === 'date'"
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             type="date"
             value-format="YYYY-MM-DD"
             :placeholder="field.placeholder ?? '请选择日期'"
@@ -351,6 +376,7 @@ async function remove(row: T) {
           <el-date-picker
             v-else-if="field.type === 'datetime'"
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             type="datetime"
             value-format="YYYY-MM-DDTHH:mm:ss"
             :placeholder="field.placeholder ?? '请选择时间'"
@@ -359,6 +385,7 @@ async function remove(row: T) {
           <el-switch
             v-else-if="field.type === 'switch'"
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             :active-value="1"
             :inactive-value="0"
             active-text="是"
@@ -367,11 +394,12 @@ async function remove(row: T) {
           <el-input
             v-else
             v-model="formModel[field.prop]"
+            :disabled="fieldDisabled(field)"
             :placeholder="field.placeholder ?? '请输入' + field.label"
             :maxlength="field.maxlength"
             clearable
           />
-          <div v-if="field.tip" class="form-tip">{{ field.tip }}</div>
+          <div v-if="fieldTip(field)" class="form-tip">{{ fieldTip(field) }}</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -383,13 +411,22 @@ async function remove(row: T) {
 </template>
 
 <style scoped>
+/* 列表整体放入白卡，与仪表盘/首页的卡片语言保持一致 */
+.crud-table {
+  padding: 18px 20px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
 .toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .toolbar-search {
@@ -428,9 +465,25 @@ async function remove(row: T) {
   color: var(--el-text-color-secondary);
 }
 
+@media (max-width: 768px) {
+  .crud-table {
+    padding: 14px 12px;
+  }
+}
+
 @media (max-width: 576px) {
   .pagination-bar {
     justify-content: center;
+  }
+
+  .toolbar-search {
+    flex: 1 1 100%;
+  }
+
+  .search-input {
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 0;
   }
 }
 </style>
